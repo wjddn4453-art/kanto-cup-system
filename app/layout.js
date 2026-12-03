@@ -1,8 +1,8 @@
 import './globals.css';
 
 export const metadata = {
-  title: '고추밭 실시간 경매',
-  description: '고추밭 롤 대회 실시간 경매 시스템'
+  title: '요들랜드 경매',
+  description: '요들랜드 리그 오브 레전드 내전과 대회 경매'
 };
 
 export default function RootLayout({ children }) {
