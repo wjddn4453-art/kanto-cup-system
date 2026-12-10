@@ -1,0 +1,81 @@
+:root {
+  --yordle-art: url('/yordleland-winter.webp');
+  --yordle-line: #b7def34d;
+  --yordle-mint: #bcecff;
+  --yordle-cream: #f5f9ff;
+  --yordle-gold: #ffdb9a;
+  --winter-panel: linear-gradient(145deg,#234560e8,#101f3aee);
+}
+body {
+  background: linear-gradient(180deg,#08173252,#10244452),var(--yordle-art) center / cover fixed,#142747 !important;
+}
+.single-topbar,.room-toolbar {
+  background: #112440ee !important;
+}
+.single-nav button.active,.primary-room-btn {
+  background: #285477 !important;
+  border-color: #86c8ed !important;
+}
+.single-ball {
+  background: radial-gradient(circle at 35% 20%,#5990ac,#182c55) !important;
+  border-color:#b7dff6 !important;
+}
+.command-deck.draft-arena-shell {
+  background: #142e4a80 !important;
+  box-shadow: 0 24px 60px #101a3955;
+}
+.command-deck .arena-toolbar.premium-toolbar {
+  background: linear-gradient(90deg,#10294b36,#0d204bb5 50%,#101e3d9c),var(--yordle-art) center 43% / cover !important;
+}
+.command-deck .arena-board-layout,.command-deck .arena-focus-layout {
+  background: linear-gradient(90deg,#0d294869,#12294d2e 48%,#11294c69),var(--yordle-art) center 66% / cover !important;
+}
+.command-deck .arena-title h2,.cast-header h1,.cast-player h2 {
+  text-shadow: 0 3px 16px #0a143ee6;
+}
+.command-deck .arena-player-card,.command-deck .season-current-player,.command-deck .focus-player-card.premium-focus-card {
+  background: var(--winter-panel) !important;
+}
+.command-deck .arena-player-card.picked {
+  border-color: #bdeaff !important;
+  box-shadow: 0 0 24px #a3dfff55;
+}
+.winter-season .season-compact-layout {
+  background: linear-gradient(#111f405c,#111f4078),var(--yordle-art) center 65% / cover;
+}
+.winter-season .season-pool-panel,.winter-season .season-team-panel {
+  background: linear-gradient(170deg,#1d3c61ba,#102143ba) !important;
+}
+.winter-season .season-panel-head {
+  background: #142e50ed !important;
+  border-bottom: 1px solid #adddf050;
+}
+.cast-screen {
+  min-height: 100svh;
+  max-width: 100%;
+  background: linear-gradient(180deg,#0c1d4194 0%,#172d4e12 45%,#132543ba 100%),var(--yordle-art) center / cover fixed;
+}
+.cast-stage {
+  min-height: clamp(210px,32vh,410px);
+  grid-template-columns: 1.65fr 1fr;
+}
+.cast-stage > div {
+  background: linear-gradient(140deg,#192d58d9,#18365caa);
+}
+.cast-teams article {background:#102645ec;}
+.cast-teams header {background:#284966;}
+.winter-import {
+  display:grid;gap:12px;padding:clamp(14px,2vw,24px);
+  margin-block: 16px;
+  border:1px solid #a6d8ff59;border-radius:14px;
+  background:var(--winter-panel);
+}
+.winter-import h3,.winter-import p {margin:0;}
+.winter-import p {margin-top:5px;color:#c5d9ee;}
+.winter-import textarea {
+  width:100%;min-height:96px;resize:vertical;padding:12px;
+  color:#f3faff;background:#10233a;border:1px solid #83b5d17a;border-radius:8px;font:inherit;
+}
+.winter-import-footer {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+.winter-import-errors {margin:0;color:#ffbdc9;}
+@media (max-width:660px) {.cast-stage {grid-template-columns:1fr;}}

@@ -678,7 +678,7 @@ function Auction({
       </div>
     </div>}
 
-    <div className={`draft-arena-shell command-deck ${settings.animation?'':'motion-off'}`}>
+    <div className={`draft-arena-shell command-deck ${seasonMode?'winter-season':'winter-card'} ${settings.animation?'':'motion-off'}`}>
       <header className="arena-toolbar premium-toolbar">
         <div className="arena-toolbar-spacer" aria-hidden="true" />
         <div className="arena-title">
@@ -827,7 +827,7 @@ function Auction({
 
 const TIER_CODES={C:'챌린저',GM:'그랜드마스터',M:'마스터+',D:'다이아몬드',E:'에메랄드',P:'플래티넘',G:'골드',S:'실버',B:'브론즈',I:'아이언'};
 const ROLE_CODES={TOP:'TOP',탑:'TOP',JG:'JUG',JUG:'JUG',정글:'JUG',MID:'MID',미드:'MID',AD:'ADC',ADC:'ADC',원딜:'ADC',SUP:'SUP',서폿:'SUP',서포터:'SUP'};
-function parsePlayerLines(raw){
+function parsePlayerLines(raw, strict=false){
   const errors=[];const entries=[];
   raw.split(/\r?\n/).forEach((line,index)=>{
     if(!line.trim())return;
@@ -835,10 +835,16 @@ function parsePlayerLines(raw){
     if(bits.length<3||!bits[0]){errors.push(`${index+1}행: 이름/롤닉#태그/티어/라인 형식이 아닙니다.`);return;}
     const tierInput=(bits[2]||'').toUpperCase().replace(/\s/g,'');
     const prefix=tierInput.match(/^(GM|M|C|D|E|P|G|S|B|I)/)?.[0];
-    const tier=tierInput==='M-'?'마스터-':(TIER_CODES[prefix]||normalizeTier(bits[2]));
-    const roles=(bits.slice(3).join(' ')||'').split(/[\s,·]+/).map(x=>ROLE_CODES[x.toUpperCase()]||ROLE_CODES[x]).filter(Boolean);
+    const namedTier=TIERS.find(t=>tierInput===t||(!t.endsWith('+')&&!t.endsWith('-')&&new RegExp('^'+t+'[0-9]+(?:LP|점)?$').test(tierInput)));
+    const masterPoints=tierInput.match(/^(?:M|마스터)([0-9]+)(?:LP|점)?$/);
+    const code=strict?tierInput.match(/^(GM|M|C|D|E|P|G|S|B|I)(?:[0-9]+(?:LP|점)?)?$/)?.[1]:prefix;
+    const tier=tierInput==='M-'||tierInput==='마스터'?'마스터-':tierInput==='M+'?'마스터+':masterPoints&&strict?'마스터+':namedTier||TIER_CODES[code];
+    if(strict&&!tier){errors.push(`${index+1}행: 티어를 확인해 주세요.`);return;}
+    const roleInputs=bits.slice(3).join(' ').split(/[\s,·]+/).filter(Boolean);
+    const roles=roleInputs.map(x=>ROLE_CODES[x.toUpperCase()]).filter(Boolean);
+    if(strict&&(roleInputs.length>2||roleInputs.some((x,i)=>!ROLE_CODES[x.toUpperCase()]&&!(i===1&&x==='없음')))){errors.push(`${index+1}행: 주라인과 부라인을 확인해 주세요.`);return;}
     if(!roles.length){errors.push(`${index+1}행: 주라인을 확인해 주세요.`);return;}
-    entries.push({name:bits[0],riotId:bits[1],tier,main:roles[0],sub:roles[1]||'없음'});
+    entries.push({name:bits[0],riotId:bits[1],tier:tier||normalizeTier(bits[2]),main:roles[0],sub:roles[1]||'없음'});
   });
   return {entries,errors};
 }
@@ -858,6 +864,51 @@ function playerIdentity(player={}){
   const riot=String(player.riotId||'').trim().toLowerCase();
   const name=String(player.name||'').trim().toLowerCase();
   return riot?`riot:${riot}`:`name:${name}`;
+}
+
+function RoomBulkImport({players,setPlayers}){
+  const [raw,setRaw]=useState('');
+  const [notice,setNotice]=useState('');
+  const {entries,errors}=useMemo(()=>parsePlayerLines(raw,true),[raw]);
+
+  function newEntries(existing){
+    const seen=new Set(existing.map(playerIdentity));
+    return entries.filter(entry=>{
+      const key=playerIdentity(entry);
+      if(seen.has(key))return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  const preview=newEntries(players);
+  const add=()=>{
+    if(errors.length||!preview.length)return;
+    const candidates=preview.map(entry=>({
+      ...entry,id:crypto.randomUUID(),libraryId:null,status:'waiting',excluded:false,
+      inAuction:true,imageUrl:'',soldTeamId:null,soldPrice:null
+    }));
+    setPlayers(existing=>{
+      const seen=new Set(existing.map(playerIdentity));
+      return [...existing,...candidates.filter(player=>!seen.has(playerIdentity(player)))];
+    });
+    setNotice(`${candidates.length}명을 현재 방에 추가했습니다.`);
+    setRaw('');
+  };
+
+  return <section className="winter-import">
+    <div>
+      <h3>선수 명단 붙여넣기</h3>
+      <p>한 줄에 한 명씩 · 이름 / 롤닉#태그 / 티어 / 주라인 / 부라인(선택)</p>
+    </div>
+    <textarea aria-label="붙여넣을 선수 명단" rows={4} value={raw} onChange={e=>{setRaw(e.target.value);setNotice('');}}
+      placeholder={'정우 / 김정우#1007 / M99 / 탑 / 서폿\n채운 / 모 루#카파 주스 / E4 / 정글 / 탑'}/>
+    <div className="winter-import-footer">
+      <span aria-live="polite">{notice||`추가 예정 ${preview.length}명 · 중복 제외 ${entries.length-preview.length}명`}</span>
+      <button className="primary-btn" disabled={!!errors.length||!preview.length} onClick={add}>현재 방에 일괄 추가</button>
+    </div>
+    {!!errors.length&&<ul className="winter-import-errors">{errors.map(error=><li key={error}>{error}</li>)}</ul>}
+  </section>;
 }
 
 function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,onApplyAuctionSelection,onRecoverPlayer,libraryPlayers,libraryKey,onLibraryKeyChange,libraryLoaded,libraryBusy,libraryMessage,onLoadLibrary,onPersistLibrary}) {
@@ -1106,6 +1157,8 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
       <span>저장 명단은 <b>이 PC의 모든 새 작업방</b>에서 그대로 다시 불러올 수 있습니다.</span>
       <span>다른 PC에서도 같은 선수들을 쓰려면 위의 <b>선수 보관함</b>을 같은 연결키로 열면 됩니다.</span>
     </div>
+
+    <RoomBulkImport players={players} setPlayers={setPlayers}/>
 
     <div className="player-form current-room-add">
       <input value={f.name} onChange={e=>setF({...f,name:e.target.value})} onKeyDown={e=>e.key==='Enter'&&add()} placeholder="임시 선수 이름"/>
