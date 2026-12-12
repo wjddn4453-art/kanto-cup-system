@@ -1,0 +1,90 @@
+[data-scene]{--scenery:url(/eclipse.webp);--accent:#8ef4e3;--surface:linear-gradient(145deg,#202342f7,#10142df5);--glass:1px solid #d6dcff35;color-scheme:dark}
+[data-scene=winter]{--scenery:url(/yordleland-winter.webp);--accent:#9be0ff}
+[data-scene=forest]{--scenery:url(/bandle-city.webp);--accent:#b7f2a2}
+[data-scene=plain]{--scenery:linear-gradient(120deg,#323758,#181d35)}
+body main.single-shell[data-scene],body .cast-screen[data-scene],.studio-preview[data-scene]{background:linear-gradient(rgb(8 10 31/var(--veil)),rgb(9 10 28/var(--veil))),var(--scenery) center/cover fixed!important;min-width:0!important;width:100%!important}
+html body .single-shell{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+body .single-topbar,body .room-toolbar{background:#0d1025ed!important;border-color:#ffffff20!important}
+body .single-nav button{background:transparent!important;border:0!important;color:#c7cce4!important}
+body .single-nav button.active,body .primary-room-btn,body .edit-save-row button.room-save,body .settings-actions button.primary-btn,.listen button,body .command-deck .arena-filter-bar>button.active{background:var(--accent,#8ef4e3)!important;color:#0d1830!important;border:0!important;text-shadow:none!important;box-shadow:none!important;font-weight:800!important}
+body .edit-save-row button,.listen button{padding:12px;border-radius:10px;min-height:44px}
+body .single-shell :is(input,select,textarea){background-color:#0d1227!important;color:#f7faff!important;accent-color:var(--accent);border:1px solid #4c5471!important;border-radius:10px}
+body .single-shell :is(input,select,textarea):focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body .single-shell button:disabled{opacity:.58;cursor:not-allowed}
+body .single-shell :is(.panel,.team-list-screen,.team-list-card,.permanent-db-shell,.winter-import,.option-card,.team-config-row,.result-card,.season-pool-panel,.season-center-stage,.season-team-panel,.season-team-card,.season-panel-head,.arena-log-panel),body .cast-screen :is(.cast-stage>div,.cast-teams article,.cast-teams header){background:var(--surface)!important;border:var(--glass)!important;border-radius:16px!important;color:white}
+body .single-shell .option-card.active{border:1px solid var(--accent)!important}
+html body .draft-arena-shell.command-deck{width:98%!important;max-width:1880px!important;min-width:0!important;margin:14px auto!important;background:transparent!important;box-shadow:none!important;border:0!important;overflow:visible!important}
+body .command-deck .arena-toolbar.premium-toolbar{min-height:106px!important;background:#0d1026d9!important;backdrop-filter:blur(12px);padding:14px 24px!important;border-radius:18px 18px 0 0}
+body .command-deck .arena-focus-layout{background:transparent!important;grid-template-columns:minmax(210px,22%) minmax(0,1fr) minmax(210px,22%)!important}
+.draft-progress{display:grid;gap:4px;justify-self:start;color:white;font-size:19px}
+.draft-progress small{color:var(--accent);font-size:13px}
+.draft-progress progress{width:145px;height:6px;accent-color:var(--accent)}
+body .command-deck .arena-filter-bar{background:#10142ced!important;padding:10px!important;min-height:54px!important;height:auto!important;border-radius:0 0 16px 16px;gap:7px!important}
+body .command-deck .arena-filter-bar>button{height:36px!important;width:61px!important;min-height:0!important;background:#292e4f!important;border:0!important;border-radius:20px!important;font-size:14px!important}
+body .command-deck .arena-filter-bar>button.active span{color:#10162b!important}
+.draft-layout{display:grid;grid-template-columns:minmax(200px,19%) minmax(0,1fr) minmax(200px,19%);gap:14px;padding:18px 0;align-items:start}
+.draft-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;min-width:0}
+.draft-cards .arena-empty{grid-column:1/-1;color:white;background:#10142bbf;border-radius:14px}
+body button.draft-face{container-type:inline-size;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;width:100%;min-height:clamp(216px,28vh,314px);gap:7px;padding:16px 7px 9px;position:relative;background:radial-gradient(ellipse at 50% 0,#514e8de5,transparent 70%),linear-gradient(155deg,#1c2348fa,#090e21f7);border:1px solid #a59fff91;border-radius:17px;color:white;box-shadow:0 8px 18px #06071f55;transition:transform .18s,border-color .2s;cursor:pointer;white-space:normal;overflow:visible}
+.draft-face .sigil{display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff50;border-radius:15px;color:#c5c1ff;background:#aba7ff22;margin:auto 0 2px}
+body .draft-face .alias{display:block;font-size:clamp(15px,var(--scale),34px);font-weight:900;letter-spacing:-.045em;line-height:1.22;text-align:center;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;width:100%;height:auto;max-height:none}
+.tierline,.lanes{font-size:clamp(12px,9cqw,16px);line-height:1.25;color:#dbdcff}
+.lanes{color:#ffdb89;letter-spacing:.035em}
+.outcome{margin-top:auto;display:grid;place-items:center;min-height:52px;padding:6px 2px;width:100%;border-radius:10px;background:#939afa14;color:#bcbee8;line-height:1.35;font-size:13px;gap:3px}
+.outcome b,.outcome strong{white-space:nowrap}
+.outcome span{white-space:normal;overflow-wrap:anywhere;max-width:100%;min-width:0;color:white;font-size:13px}
+body button.draft-face.completed{background:radial-gradient(circle at top,#174958e8,#0b1228fa 78%);border-color:#75e3cf77;cursor:default}
+.completed :is(.outcome,.sigil){color:#8ef4e3;background:#4be4b41a}
+.unsold .outcome{color:#ff96b0;background:#ec668823}
+body button.draft-face:hover:not(.completed),body button.draft-face.picked{border-color:#ffe693;box-shadow:0 0 25px #f4be5544;transform:translateY(-4px)}
+body button.draft-face.roulette-flash{background:linear-gradient(#795924,#292139);animation:glint .21s ease-out}
+body .command-deck .arena-team-column{display:grid!important;grid-template-columns:1fr!important;gap:12px!important;width:100%!important;min-width:0!important;height:auto!important;max-height:none!important;overflow:visible!important}
+html body .command-deck .arena-team-column .arena-team-panel{display:block!important;min-width:0!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;padding:12px!important;border:var(--glass)!important;border-top:3px solid var(--team-accent)!important;background:#0f152cf5!important;border-radius:16px!important}
+body .command-deck .arena-team-panel .team-panel-copy{display:flex!important;align-items:center;justify-content:space-between;gap:5px;width:100%!important;min-width:0!important;padding:5px!important;flex-direction:row!important;min-height:40px!important;height:auto!important;background:none!important}
+.team-panel-copy>span{display:none!important}
+body .command-deck .team-panel-copy h3{color:var(--team-accent)!important;white-space:normal!important;overflow-wrap:anywhere;font-size:17px!important}
+body .command-deck .team-slot-row{display:grid!important;grid-template-columns:1fr!important;gap:4px!important;width:100%!important;height:auto!important;overflow:visible!important}
+body .command-deck .team-mini-card{display:block!important;min-width:0!important;width:100%!important;height:auto!important;min-height:31px!important;border:0!important;padding:0!important;background:#ffffff08!important;border-radius:6px!important}
+body .command-deck .team-mini-card>*:not(.mini-card-copy),body .command-deck .team-mini-card:before,body .command-deck .team-mini-card:after{display:none!important}
+body .command-deck .mini-card-copy{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;gap:5px;align-items:center;position:static!important;transform:none!important;padding:6px!important;width:100%!important;height:auto!important}
+body .command-deck .mini-card-copy :is(b,small,span){position:static!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:12px!important;line-height:1.35!important;max-width:none!important}
+body .command-deck .mini-card-copy b{text-align:left;font-size:14px!important}
+body .command-deck .mini-card-copy small{color:#a4aed3!important;font-size:10px!important}
+.studio{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;padding:18px;margin-block:20px;border:var(--glass);background:#090e20;border-radius:18px}
+body .studio-preview[data-scene]{display:grid;place-content:center;text-align:center;gap:12px;overflow-wrap:anywhere;min-height:190px;background-attachment:scroll!important;border-radius:14px;color:white;text-shadow:0 2px 7px #000}
+.studio-preview strong{font-size:32px}
+.studio label{display:grid;grid-template-columns:135px minmax(0,1fr);align-items:center;margin:12px 0;font-weight:700;color:#edf0ff}
+.studio :is(input,select){width:100%;padding:8px}
+.listen{display:flex;flex-wrap:wrap;gap:6px}
+body .single-shell .listen button{font-size:13px;padding:8px}
+html body .single-shell :is(.toolbar-reel-result,.premium-name,.season-current-player h2,.season-player-main b,.season-team-roster span,.team-list-member b,.result-card h2),body .cast-screen :is(h2,h3,li,b){white-space:normal!important;overflow-wrap:anywhere!important;overflow:visible!important;text-overflow:clip!important;height:auto!important;max-height:none!important;line-height:1.24!important}
+html body .command-deck .focus-player-card.premium-focus-card{background:radial-gradient(ellipse at top,#564c89,#10142d 83%)!important;border:1px solid #9e9fff!important}
+body .focus-player-card .premium-card-content{position:static!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+body .focus-player-card .premium-card-content>*{position:static!important;transform:none!important;max-width:100%;font-size:18px!important}
+body .focus-player-card .premium-card-content strong.premium-name{order:-1;font-size:clamp(24px,3vw,52px)!important}
+html body .command-deck .season-player-columns{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))!important;grid-auto-rows:minmax(49px,auto)!important;overflow:auto!important;align-content:start}
+html body .command-deck .season-player-row{background:#222943!important;height:auto!important;min-height:46px!important;grid-template-columns:minmax(0,1fr) 70px 36px 52px!important}
+html body .command-deck .season-player-row.active{background:#514581!important}
+html body .command-deck .season-player-main b{font-size:14px!important}
+html body .command-deck .season-current-player{background:radial-gradient(ellipse at top,#5a4899,#141936)!important}
+html body .season-team-grid{overflow:auto!important}
+body .single-shell .arena-result .result-card{position:relative;animation:reveal .44s cubic-bezier(.2,.9,.3,1.2) both!important;border-color:var(--accent)!important}
+body .single-shell .arena-result.unsold .result-card{border-color:#ff94aa!important}
+.pulse-ring{position:absolute;inset:0;pointer-events:none;border:2px solid var(--accent);border-radius:inherit;animation:ring .8s ease-out both}
+.unsold .pulse-ring{border-color:#ff96ac}
+body .cast-screen .cast-player h2{animation:reveal .32s ease-out}
+@keyframes ring{to{transform:scale(1.23);opacity:0}}
+@keyframes reveal{from{opacity:0;transform:translateY(20px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes glint{from{filter:brightness(1.65)}to{filter:none}}
+html body [data-motion=off] *,html body [data-motion=off] *:before,html body [data-motion=off] *:after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){html body [data-scene] *{animation:none!important;transition:none!important}}
+@media(max-width:1150px){.draft-layout{grid-template-columns:1fr 1fr}.draft-cards{grid-column:1/-1;grid-row:1}.draft-progress,.season-filter-hint{display:none!important}body .command-deck .arena-toolbar.premium-toolbar{grid-template-columns:1fr 1fr!important}}
+@media(max-width:850px){.studio{grid-template-columns:1fr}.draft-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.draft-layout{gap:6px}.draft-cards{gap:6px}body .command-deck .arena-toolbar.premium-toolbar,body .command-deck .arena-focus-layout{display:flex!important;flex-direction:column!important;height:auto!important;gap:12px}body .command-deck .arena-filter-bar{display:flex!important;flex-wrap:wrap!important}body .command-deck .arena-toolbar-actions{position:static!important;transform:none!important}body .command-deck .arena-filter-bar>button{width:44px!important;min-width:0!important}}
+@media(max-width:560px){.draft-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.draft-layout{display:flex;flex-direction:column}.draft-cards{order:-1;width:100%}.studio label{grid-template-columns:1fr}}
+.monitor{background:#20253e;border:1px solid #ffffff42;border-radius:22px;padding:8px 13px;color:white;cursor:pointer}
+body .command-deck .team-mini-card .mini-card-copy{min-height:30px!important}
+body .command-deck .team-mini-card.filled{max-height:none!important}
+body .single-shell .room-modal{background:linear-gradient(145deg,#20233e,#121426)!important;border:var(--glass)!important}
+body .single-shell .edit-save-row .primary-btn{background:#344562!important;color:white!important;border:1px solid #909bbb!important}
+body .single-shell .single-content{padding:4px 1vw!important}
+@media(max-width:800px){.cast-status{flex-wrap:wrap}.draft-progress{display:none}.edit-save-row{grid-template-columns:1fr!important}}

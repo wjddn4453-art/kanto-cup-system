@@ -1,5 +1,6 @@
 import './globals.css';
 import './winter.css';
+import './studio.css';
 
 export const metadata = {
   title: '요들랜드 경매',

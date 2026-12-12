@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { supabase } from '@/lib/supabase/client';
-import { Users, Gavel, Dices, Settings, Trophy, UserRoundCog, RotateCcw, Save, History, Sparkles, Plus, Trash2, Maximize2, Wifi, WifiOff, KeyRound, List, Volume2, VolumeX, Copy, LogOut, X, Link2 } from 'lucide-react';
+import { Shield, Trees, WandSparkles, Crosshair, HeartHandshake, Users, Gavel, Dices, Settings, Trophy, UserRoundCog, RotateCcw, Save, History, Sparkles, Plus, Trash2, Maximize2, Wifi, WifiOff, KeyRound, List, Volume2, VolumeX, Copy, LogOut, X, Link2 } from 'lucide-react';
 
 const KEY = 'gochubat-v404';
 const UNDO_KEY = 'gochubat-v404-undo';
@@ -16,7 +16,7 @@ const DEFAULT_TITLE = '요들랜드 경매';
 const DEFAULT_SETTINGS = {
   title: DEFAULT_TITLE, teamCount: 4,
   auctionMode: 'regular',
-  sound: true, animation: true, rouletteSeconds: 4.5,
+  volume: 48, voice:'glass', backdrop:'eclipse', light:65, sound: true, animation: true, rouletteSeconds: 4.5,
   bidSteps: [10,20,50,100],
   teamNames: ['1팀','2팀','3팀','4팀'],
   teamPoints: [1000,1000,1000,1000]
@@ -80,11 +80,11 @@ function AppShell({active,setActive,settings,children,roomStatus,onOpenRoom,onOp
     ['players','선수 관리'],
     ['settings','설정']
   ];
-  return <main className="single-shell">
+  return <main {...skin(settings)} className="single-shell">
     <header className="single-topbar">
       <div className="single-brand">
         <div className="single-ball">🍄</div>
-        <div><small>요들랜드 경매</small><h1><TournamentTitle title={settings.title}/></h1></div>
+        <div><small>YORDLELAND　 /　 DRAFT</small><h1><TournamentTitle title={settings.title}/></h1></div>
       </div>
       <nav className="single-nav" aria-label="경매 메뉴">
         {menu.map(([id,label])=><button key={id} className={active===id?'active':''} onClick={()=>setActive(id)}>{label}</button>)}
@@ -173,38 +173,47 @@ function WatchConnection({roomCode,status,error}){
   </div>;
 }
 
-function playUiSound(kind, enabled = true) {
-  if (!enabled || typeof window === 'undefined') return;
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = window.__gochubatAudioContext || new AudioCtx();
-    window.__gochubatAudioContext = ctx;
-    if (ctx.state === 'suspended') ctx.resume();
+function skin(s){
+  return {'data-scene':s.backdrop,'data-motion':s.animation?'on':'off',style:{'--veil':1-Math.min(100,Math.max(0,s.light??65))*.009}}
+}
 
-    const now = ctx.currentTime;
-    const patterns = {
-      select: [[520, .05, .055], [760, .08, .05]],
-      tick: [[760, .025, .025]],
-      bid: [[440, .04, .05], [660, .06, .045]],
-      sold: [[392, .08, .06], [523, .11, .065], [784, .2, .08]],
-      unsold: [[220, .12, .06], [164, .28, .055]],
-      result: [[659, .06, .055], [880, .13, .06]],
-    };
-    const notes = patterns[kind] || patterns.select;
-    notes.forEach(([frequency, duration, gain], index) => {
-      const osc = ctx.createOscillator();
-      const amp = ctx.createGain();
-      osc.type = kind === 'unsold' ? 'sine' : 'triangle';
-      osc.frequency.setValueAtTime(frequency, now + index * .045);
-      amp.gain.setValueAtTime(0.0001, now + index * .045);
-      amp.gain.exponentialRampToValueAtTime(gain, now + index * .045 + .008);
-      amp.gain.exponentialRampToValueAtTime(0.0001, now + index * .045 + duration);
-      osc.connect(amp).connect(ctx.destination);
-      osc.start(now + index * .045);
-      osc.stop(now + index * .045 + duration + .02);
-    });
-  } catch {}
+function DraftFace({p,team,active}){
+  const Icon=({TOP:Shield,JUG:Trees,JG:Trees,MID:WandSparkles,ADC:Crosshair,SUP:HeartHandshake})[p.main]||Sparkles
+  const sold=p.status==='sold'
+  return <>
+    <span className="sigil"><Icon size={24}/></span>
+    <strong className="alias" title={p.name} style={{'--scale':Math.min(20,88/Math.max(1,Array.from(p.name).length))+'cqw'}}>{p.name}</strong>
+    <span className="tierline">{p.tier}</span>
+    <b className="lanes">{p.main}{p.sub&&p.sub!=='없음'?'  /  '+p.sub:''}</b>
+    <span className="outcome">
+      <b>{sold?'낙찰 완료':active?'추첨 선택':p.status==='unsold'?'유찰':'대기 중'}</b>
+      {sold&&<span>{team?.name||'팀'} · <strong>{Number(p.soldPrice||0).toLocaleString()}P</strong></span>}
+    </span>
+  </>
+}
+
+function playUiSound(kind, s) {
+ if(!s.sound||!Number(s.volume??48)||s.voice==='quiet'&&kind==='tick')return
+ try {
+ const ctx=window.__gochubatAudioContext ||= new (window.AudioContext||window.webkitAudioContext)()
+ if(ctx.state==='suspended')ctx.resume()
+ const tones={tick:[990],select:[587,880],result:[440,659,988],bid:[784,1175],sold:[392,494,587,784,1175],unsold:[370,277,185]}
+ const synth=s.voice==='synth',tick=kind==='tick'
+ const length=tick?.046:kind==='sold'?.65:kind==='bid'?.14:.37
+ tones[kind].forEach((f,i)=>{
+  const t=ctx.currentTime+i*(kind==='sold'?.084:.067)
+  for(const h of [1,2]){
+   const osc=ctx.createOscillator(),amp=ctx.createGain()
+   osc.type=synth?'triangle':'sine'
+   osc.frequency.setValueAtTime(f*h*(synth?.75:1),t)
+   osc.frequency.exponentialRampToValueAtTime(f*h*(synth?.65:1)*(kind==='unsold'?.87:1),t+length)
+   amp.gain.setValueAtTime(.00001,t)
+   amp.gain.exponentialRampToValueAtTime((tick?.035:.12)*Math.min(1,(s.volume??48)/100)/(h*h),t+.007)
+   amp.gain.exponentialRampToValueAtTime(.00001,t+length/h)
+   osc.connect(amp).connect(ctx.destination);osc.start(t);osc.stop(t+length+.02)
+  }
+ })
+ }catch{}
 }
 
 function BidIncrements({steps,onAdd,disabled}) {
@@ -342,7 +351,7 @@ function Auction({
     setRouletteName(player.name);
     setSelectedTeam(null);
     setPriceInput('');
-    playUiSound('select', settings.sound);
+    playUiSound('select', settings);
     if(openFocus)setView('focus');
     pushEvent({
       type:'player-selected',
@@ -377,7 +386,7 @@ function Auction({
     setRouletteItems(previewOrder);
     setRouletteStep(0);
     setRoulettePreviewId(null);
-    playUiSound('select', settings.sound);
+    playUiSound('select', settings);
     pushEvent({type:'roulette-start',mode,timeline,picked:{id:picked.id,name:picked.name,tier:picked.tier,main:picked.main,sub:picked.sub}});
 
     let tick=0;
@@ -387,7 +396,7 @@ function Auction({
         setRoulettePreviewId(picked.id);
         setCurrentPlayerId(picked.id);
         pushEvent({type:'roulette-result',player:picked,mode});
-        playUiSound('result',settings.sound);
+        playUiSound('result',settings);
         setSpinning(false);
         setView('focus');
         return;
@@ -396,7 +405,7 @@ function Auction({
       setRouletteStep(tick%Math.max(1,previewOrder.length));
       setRouletteName(preview.name);
       setRoulettePreviewId(preview.id);
-      if(tick%2===0)playUiSound('tick',settings.sound);
+      if(tick%2===0)playUiSound('tick',settings);
       tick+=1;
       spinTimer.current=setTimeout(run,preview.delay);
     };
@@ -408,7 +417,7 @@ function Auction({
     if(!['waiting','unsold'].includes(current.status))return;
     setSelectedTeam(team.id);
     if(priceInput === '') setPriceInput('0');
-    playUiSound('bid', settings.sound);
+    playUiSound('bid', settings);
     setAssignModal(true);
   };
 
@@ -459,7 +468,7 @@ function Auction({
     setAuctionLog(l=>[{id:Date.now()+1,type:'sold',text:`${current.name} → ${team.name} ${price.toLocaleString()}P 낙찰`,time:sale.time},...l].slice(0,100));
     setUnsoldList?.(u=>u.filter(x=>x.playerId?x.playerId!==current.id:x.player!==current.name));
     setOverlay({type:'sold',player:current.name,team:team.name,price});
-    playUiSound('sold', settings.sound);
+    playUiSound('sold', settings);
     pushEvent({type:'sold',sale});
     // 전체 상태는 상위 실시간 동기화 효과에서 최신 React 상태로 전송됩니다.
 
@@ -489,7 +498,7 @@ function Auction({
     setUnsoldList?.(u=>[entry,...u.filter(x=>x.playerId?x.playerId!==current.id:x.player!==current.name)].slice(0,30));
     setAuctionLog(l=>[{id:Date.now()+2,type:'unsold',text:`${current.name} 유찰`,time:entry.time},...l].slice(0,100));
     setOverlay({type:'unsold',player:current.name});
-    playUiSound('unsold', settings.sound);
+    playUiSound('unsold', settings);
     pushEvent({type:'unsold',player:current.name,entry});
     setPriceInput('0');
     setCurrentPlayerId(null);
@@ -562,7 +571,7 @@ function Auction({
 
     return <button
       className={[
-        'arena-player-card',
+        'draft-face',
         active?'picked':'',
         player.status==='sold'?'completed':'',
         player.status==='unsold'?'unsold':'',
@@ -570,17 +579,7 @@ function Auction({
       ].join(' ')}
       onClick={()=>['waiting','unsold'].includes(player.status)&&choosePlayer(player,true)}
     >
-      <div className="premium-card-content">
-        <span className="premium-tier">{player.tier}</span>
-        <b className="premium-role">{roleText}</b>
-        <strong className="premium-name">{player.name}</strong>
-      </div>
-
-      <div className="premium-card-status-zone">
-        {player.status==='sold'&&<div className="card-status-pill sold"><strong>낙찰 완료</strong><span>{team?.name||'팀'} · {Number(player.soldPrice||0).toLocaleString()}P</span></div>}
-        {player.status==='unsold'&&<div className="card-status-pill unsold"><strong>유찰</strong><span>재추첨 가능</span></div>}
-        {active&&player.status==='waiting'&&<div className="picked-crown">NEXT PICK</div>}
-      </div>
+      <DraftFace p={player} team={team} active={active}/>
     </button>;
   };
 
@@ -647,9 +646,9 @@ function Auction({
   return <>
     {settings.animation&&overlay&&<div className={`result-overlay arena-result ${overlay.type}`}>
       <div className="arena-result-lines left"/><div className="arena-result-lines right"/>
-      <div className="result-card">
+      <div className="result-card"><div className="pulse-ring"/>
         <Sparkles size={35}/>
-        <span>{overlay.type==='sold'?'PLAYER ASSIGNED':'UNSOLD PLAYER'}</span>
+        <span>{overlay.type==='sold'?'낙찰 완료':'유찰'}</span>
         <h2>{overlay.player}</h2>
         <p>{overlay.type==='sold'?`${overlay.team} · ${overlay.price.toLocaleString()}P`:'유찰 처리'}</p>
       </div>
@@ -680,9 +679,9 @@ function Auction({
 
     <div className={`draft-arena-shell command-deck ${seasonMode?'winter-season':'winter-card'} ${settings.animation?'':'motion-off'}`}>
       <header className="arena-toolbar premium-toolbar">
-        <div className="arena-toolbar-spacer" aria-hidden="true" />
+        <div className="draft-progress"><small>낙찰 현황</small><strong>{auctionPlayers.filter(p=>p.status==='sold').length} / {auctionPlayers.length}명</strong><progress value={auctionPlayers.filter(p=>p.status==='sold').length} max={auctionPlayers.length||1}/></div>
         <div className="arena-title">
-          <small>요들랜드 경매</small>
+          <small>YORDLELAND　 /　 DRAFT</small>
           <h2><TournamentTitle title={settings.title}/></h2>
         </div>
         <div className="arena-roulette-control dual inline-control">
@@ -766,12 +765,12 @@ function Auction({
             {teams.map((team,index)=><SeasonTeamCard key={team.id} team={team} index={index}/>)}
           </div>
         </section>
-      </div>:view==='board'?<div className="arena-board-layout">
+      </div>:view==='board'?<div className="draft-layout">
         <aside className="arena-team-column left">
           {teamHalves[0].map(t=><TeamPanel key={t.id} team={t} side="left"/>)}
         </aside>
 
-        <section className="arena-player-grid">
+        <section className="draft-cards">
           {filteredPlayers.map(p=><PlayerCard key={p.id} player={p}/>)}
           {!filteredPlayers.length&&<div className="arena-empty">해당 포지션 선수가 없습니다.</div>}
         </section>
@@ -1207,7 +1206,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
       <label>롤 닉네임#태그<input value={p.riotId||''} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,riotId:e.target.value}:x))}/></label>
       <label>티어<select value={p.tier} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,tier:e.target.value}:x))}>{TIERS.map(t=><option key={t}>{t}</option>)}</select></label>
       <div className="edit-roles"><label>주라인<select value={p.main} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,main:e.target.value}:x))}>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label><label>부라인<select value={p.sub||'없음'} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,sub:e.target.value}:x))}><option>없음</option>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label></div>
-      <div className="edit-save-row"><button onClick={()=>setEditId(null)}>현재 방만 저장</button><button className="primary-btn" disabled={!libraryLoaded||libraryBusy} onClick={()=>saveRoomPlayerToLibrary(p)}>{p.libraryId?'선수 보관함에도 반영':'선수 보관함에 등록'}</button></div>
+      <div className="edit-save-row"><button className="room-save" onClick={()=>setEditId(null)}>현재 방만 저장</button><button className="primary-btn" disabled={!libraryLoaded||libraryBusy} onClick={()=>saveRoomPlayerToLibrary(p)}>{p.libraryId?'선수 보관함에도 반영':'선수 보관함에 등록'}</button></div>
       {!libraryLoaded&&<small>선수 보관함에도 저장하려면 위에서 먼저 보관함을 연결해 주세요.</small>}
     </section></div>})()}
   </section>;
@@ -1230,17 +1229,9 @@ function FullPlayerList({players,teams,setActive,setCurrentPlayerId}){
       {shown.map(p=>{
         const team=teams.find(t=>t.id===p.soldTeamId);
         const roles=`${p.main}${p.sub&&p.sub!=='없음'?` / ${p.sub}`:''}`;
-        return <button key={p.id} className={`arena-player-card standalone ${p.status==='sold'?'completed':''} ${p.status==='unsold'?'unsold':''}`} onClick={()=>['waiting','unsold'].includes(p.status)&&choose(p)}>
-          <div className="premium-card-content">
-            <span className="premium-tier">{p.tier}</span>
-            <b className="premium-role">{roles}</b>
-            <strong className="premium-name">{p.name}</strong>
-          </div>
-          <div className="premium-card-status-zone">
-            {p.status==='sold'&&<div className="card-status-pill sold"><strong>낙찰 완료</strong><span>{team?.name||'팀'} · {Number(p.soldPrice||0).toLocaleString()}P</span></div>}
-            {p.status==='unsold'&&<div className="card-status-pill unsold"><strong>유찰</strong><span>재추첨 가능</span></div>}
-          </div>
-        </button>
+        return <button key={p.id} className={`draft-face standalone ${p.status==='sold'?'completed':''} ${p.status==='unsold'?'unsold':''}`} onClick={()=>['waiting','unsold'].includes(p.status)&&choose(p)}>
+          <DraftFace p={p} team={team} />
+    </button>
       })}
     </div>
   </section>;
@@ -1397,6 +1388,15 @@ function SettingsView({settings,setSettings,teams,setTeams,onResetAll,hasProgres
       <b>현재 {d.teamNames.length}팀</b>
     </div>
 
+    <section className="studio">
+    <div className="studio-preview" {...skin(d)}><small>STUDIO　 /　 PREVIEW</small><strong>{d.title}</strong><span>화르륵 파이리　·　낙찰 완료　750P</span></div>
+    <div><h3>방송 연출</h3>
+    <label>무대<select value={d.backdrop||'eclipse'} onChange={e=>setD({...d,backdrop:e.target.value})}><option value="eclipse">일월의 계곡</option><option value="winter">설원 마을</option><option value="forest">버섯 숲</option><option value="plain">단색 스튜디오</option></select></label>
+    <label>배경 밝기　{d.light??65}%<input type="range" min="0" max="100" value={d.light??65} onChange={e=>setD({...d,light:+e.target.value})}/></label>
+    <label>사운드<select value={d.voice||'glass'} onChange={e=>setD({...d,voice:e.target.value})}><option value="glass">크리스털</option><option value="synth">신스</option><option value="quiet">크리스털 · 룰렛 틱 제외</option></select></label>
+    <label>음량　{d.volume??48}%<input type="range" min="0" max="100" value={d.volume??48} onChange={e=>setD({...d,volume:+e.target.value})}/></label>
+    <div className="listen">{[['result','추첨'],['bid','입찰'],['sold','낙찰'],['unsold','유찰']].map(([k,v])=><button type="button" key={k} disabled={!d.sound} onClick={()=>playUiSound(k,d)}>{v} 듣기</button>)}</div>
+    </div></section>
     <div className="settings-grid settings-grid-no-count">
       <label>
         <span>경매 화면 제목</span>
@@ -2047,6 +2047,14 @@ function BroadcastView({roomCode}) {
   const sold=players.filter(player=>player.status==='sold').length;
   const [reel,setReel]=useState('');
   const eventId=event?.id;
+  const [audible,setAudible]=useState(false);
+  const lastEvent=useRef(null);
+  useEffect(()=>{
+    if(!eventId||lastEvent.current===eventId)return;
+    lastEvent.current=eventId;
+    const soundKey={sold:'sold',unsold:'unsold','roulette-result':'result','roulette-start':'select'}[event.type];
+    if(audible&&soundKey)playUiSound(soundKey,settings);
+  },[eventId,audible]);
   useEffect(()=>{
     setReel('');
     if(!drawing||!Array.isArray(event.timeline))return;
@@ -2061,13 +2069,13 @@ function BroadcastView({roomCode}) {
     return()=>clearTimeout(timer);
   },[eventId,drawing]);
 
-  return <main className="cast-screen">
+  return <main {...skin(settings)} className="cast-screen">
     <header className="cast-header">
       <div><span className="cast-brand">🍄 요들랜드 경매</span><h1>{settings.title}</h1></div>
-      <div className="cast-status"><span>{status}</span><strong>{sold} / {players.length}명 낙찰</strong></div>
+      <div className="cast-status"><button className="monitor" disabled={!settings.sound} onClick={()=>{if(!audible)playUiSound('select',settings);setAudible(!audible)}}>{audible&&settings.sound?'방송 소리 켜짐':'방송 소리 꺼짐'}</button><span>{status}</span><strong>{sold} / {players.length}명 낙찰</strong></div>
     </header>
     <section className="cast-stage" aria-label="현재 경매">
-      <div className="cast-player">
+      <div className="cast-player" key={eventId}>
         <small>{drawing?'선수 추첨 중':current?'현재 선수':event?.type==='sold'?'낙찰 완료':event?.type==='unsold'?'유찰':'다음 선수 대기'}</small>
         <h2>{drawing?(reel||'추첨 시작'):current?.name??(event?.type==='sold'?event.sale?.player:event?.type==='unsold'?event.player:'다음 추첨을 기다리는 중')}</h2>
         {current&&<p>{[current.tier,current.main,current.sub==='없음'?null:current.sub].filter(Boolean).join(' · ')}</p>}
