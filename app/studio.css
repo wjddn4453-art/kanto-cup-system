@@ -88,3 +88,40 @@ body .single-shell .room-modal{background:linear-gradient(145deg,#20233e,#121426
 body .single-shell .edit-save-row .primary-btn{background:#344562!important;color:white!important;border:1px solid #909bbb!important}
 body .single-shell .single-content{padding:4px 1vw!important}
 @media(max-width:800px){.cast-status{flex-wrap:wrap}.draft-progress{display:none}.edit-save-row{grid-template-columns:1fr!important}}
+
+/* Match room */
+[data-scene=polar]{--accent:#87f8d9;--scenery:radial-gradient(ellipse 54% 88% at 90% -20%,#2376a9,transparent),radial-gradient(ellipse 60% 90% at 4% 5%,#148887,transparent),repeating-linear-gradient(119deg,#ffffff04 0 1px,transparent 1px 42px),linear-gradient(145deg,#051622,#221849)}
+[data-scene=onyx]{--accent:#efce97;--scenery:repeating-linear-gradient(135deg,#ffffff05 0 1px,transparent 1px 8px),linear-gradient(124deg,#0a0b10 14%,#514a42 31%,#17181c 32%,#090b0c 74%,#9a794d 74.2%,#2d2c34 75%)}
+[data-scene=ember]{--accent:#ffc298;--scenery:radial-gradient(ellipse at bottom left,#cc5238,transparent 48%),radial-gradient(ellipse at top right,#b87b3a,transparent 55%),linear-gradient(130deg,#28102b,#140d1d)}
+html body main.single-shell .command-deck :is(.season-pool-panel,.season-team-panel,.season-center-stage,.auction-log-panel),body .cast-screen .cast-teams article,html body .single-shell .panel.full-panel{background:linear-gradient(145deg,#122034ed,#090f1cef)!important;border:1px solid #cbe3ff26!important;box-shadow:0 12px 36px #02071638!important;border-radius:16px!important}
+html body .command-deck .season-current-player,body .cast-screen .cast-player{background:radial-gradient(ellipse at 50% -50%,color-mix(in srgb,var(--accent) 39%,transparent),transparent 78%),linear-gradient(120deg,#1d3049,#0a1122)!important;border:1px solid #ffffff30!important}
+html body .command-deck .season-current-player h2{font-size:clamp(28px,2.6vw,56px)!important}
+html body .command-deck .season-panel-head{background:#090e1966!important;height:auto!important;padding:12px 16px!important}
+html body .command-deck .season-panel-head :is(strong,span),.cast-price strong{color:var(--accent)!important}
+html body .command-deck .season-pool-panel{display:flex!important;flex-direction:column}
+html body .command-deck .season-player-columns{height:auto!important;flex:1 1 auto;min-height:0;gap:6px;padding:10px;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr))!important;grid-auto-rows:minmax(var(--row,56px),auto)!important}
+[data-density=dense]{--row:43px;--fs:13px}
+[data-density=large]{--row:72px;--fs:18px}
+.phase,.signoff{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
+.signoff{max-height:124px;overflow:auto}.signoff span{font-size:13px;background:#172c44;padding:7px;color:#cbf6ff;border-radius:6px}
+.phase button,.draft-face,.wait-tag,.season-player-row{--tag:#bbd6ff;--wash:#192841}
+.phase [data-k=sold],.completed,.wait-tag.sold,.season-player-row.sold{--tag:#63f5c0;--wash:#0c3a35}
+.phase [data-k=unsold],.draft-face.unsold,.wait-tag.unsold,.season-player-row.unsold{--tag:#ff94a9;--wash:#492135}
+.phase [data-k=all]{--tag:#fff}
+.draft-face.picked,.season-player-row.active{--tag:#ffdc7c;--wash:#49351a}
+html body .command-deck .phase button{flex:auto;background:#ffffff06;color:var(--tag);font:700 13px system-ui;border:1px solid #ffffff20;padding:7px;border-radius:7px;cursor:pointer}
+html body .command-deck .phase button[aria-pressed=true]{background:var(--tag);color:#0a1724}
+html body .single-shell .command-deck .season-player-row:is(button){opacity:1!important;filter:none!important;background:linear-gradient(115deg,var(--wash) 10%,#0c1623 150%)!important;border:1px solid #ffffff12!important;border-left:4px solid var(--tag)!important;border-radius:9px!important;grid-template-columns:minmax(0,1fr) 65px 49px 54px!important;gap:3px!important;padding:6px 9px!important;min-height:var(--row,56px)!important;box-shadow:none!important}
+html body .single-shell .command-deck button.season-player-row:hover:enabled{outline:1px solid var(--tag)}
+html body .single-shell .command-deck .season-player-main b{font-size:var(--fs,15px)!important;color:#fff!important}
+html body .command-deck .season-player-row :is(span,em){font:700 11px system-ui!important;color:#cbd8eb!important;white-space:normal!important}
+html body .command-deck .season-player-row small{font-size:10px!important;color:#a1b3cb!important}
+html body .command-deck .season-player-row>i,html body .single-shell .wait-tag{background:var(--tag)!important;color:#081625!important;border-radius:6px!important;font:900 12px system-ui!important;text-align:center!important;padding:6px 2px!important;white-space:nowrap}
+.saleNote{grid-column:1/-1;text-align:right;color:var(--tag);font:800 12px system-ui;overflow-wrap:anywhere}
+html body main .draft-face:is(button){border-radius:12px!important;background:linear-gradient(156deg,var(--wash),#0a1425 95%)!important;border:1px solid #ffffff25!important;box-shadow:inset 0 3px var(--tag),0 10px 24px #06081940!important;opacity:1!important}
+html body main .draft-face .outcome{background:var(--tag)!important;border:0;color:#071320!important;font-size:14px!important}
+html body main .draft-face .outcome *{color:#071320!important}
+html body .single-shell .arena-filter-bar>button:last-of-type{width:auto!important;min-width:76px!important;white-space:nowrap}
+html body .studio label.optin{display:flex!important;align-items:center;gap:10px;padding:6px}
+.studio .optin input{width:18px!important;height:18px!important;accent-color:#73e8c8}
+@media(max-width:1050px){html body .command-deck .season-player-columns{max-height:52vh;flex:none}}

@@ -10,13 +10,14 @@ const PLAYER_SLOT_KEY = 'gochubat-v404-player-slots';
 const PLAYER_LIBRARY_KEY_STORAGE = 'gochubat-player-library-key';
 const TOURNAMENT_SLOT_KEY = 'gochubat-v404-tournament-slots';
 const ROOM_SESSION_KEY = 'gochubat-temporary-room-v2';
-const ROLES = ['TOP','JUG','MID','ADC','SUP'];
+const lane=value=>({TOP:'탑',JUG:'정글',JG:'정글',MID:'미드',ADC:'원딜',AD:'원딜',SUP:'서폿',ALL:'전체'}[value]??value);
+const ROLES = ['TOP','JUG','MID','ADC','SUP','올라이너'];
 const TIERS = ['챌린저','그랜드마스터','마스터+','마스터-','다이아몬드','에메랄드','플래티넘','골드','실버','브론즈','아이언'];
 const DEFAULT_TITLE = '요들랜드 경매';
 const DEFAULT_SETTINGS = {
   title: DEFAULT_TITLE, teamCount: 4,
   auctionMode: 'regular',
-  volume: 48, voice:'glass', backdrop:'eclipse', light:65, sound: true, animation: true, rouletteSeconds: 4.5,
+  density:'normal',ids:true,showCost:true,mutedTick:false,volume: 48, voice:'velvet', backdrop:'polar', light:65, sound: true, animation: true, rouletteSeconds: 4.5,
   bidSteps: [10,20,50,100],
   teamNames: ['1팀','2팀','3팀','4팀'],
   teamPoints: [1000,1000,1000,1000]
@@ -24,6 +25,9 @@ const DEFAULT_SETTINGS = {
 
 const TIER_SCORE = {'챌린저':1000,'그랜드마스터':900,'마스터+':825,'마스터-':775,'다이아몬드':700,'에메랄드':600,'플래티넘':500,'골드':400,'실버':300,'브론즈':200,'아이언':100};
 function normalizeTier(tier){
+  const lp=String(tier).replace(/\s/g,'').match(/^(?:M|마스터)(\d+)(?:LP|점)?$/i);
+  if(lp)return Number(lp[1])>=300?'마스터+':'마스터-';
+  if(tier==='M+')return '마스터+';
   if(tier==='마스터') return '마스터-';
   return TIERS.includes(tier)?tier:'마스터-';
 }
@@ -174,37 +178,38 @@ function WatchConnection({roomCode,status,error}){
 }
 
 function skin(s){
-  return {'data-scene':s.backdrop,'data-motion':s.animation?'on':'off',style:{'--veil':1-Math.min(100,Math.max(0,s.light??65))*.009}}
+  return {'data-density':s.density,'data-scene':s.backdrop,'data-motion':s.animation?'on':'off',style:{'--veil':1-Math.min(100,Math.max(0,s.light??65))*.009}}
 }
 
 function DraftFace({p,team,active}){
-  const Icon=({TOP:Shield,JUG:Trees,JG:Trees,MID:WandSparkles,ADC:Crosshair,SUP:HeartHandshake})[p.main]||Sparkles
+
   const sold=p.status==='sold'
   return <>
-    <span className="sigil"><Icon size={24}/></span>
+    
     <strong className="alias" title={p.name} style={{'--scale':Math.min(20,88/Math.max(1,Array.from(p.name).length))+'cqw'}}>{p.name}</strong>
     <span className="tierline">{p.tier}</span>
-    <b className="lanes">{p.main}{p.sub&&p.sub!=='없음'?'  /  '+p.sub:''}</b>
+    <b className="lanes">{lane(p.main)}{lane(p.sub)&&lane(p.sub)!=='없음'?'  /  '+lane(p.sub):''}</b>
     <span className="outcome">
-      <b>{sold?'낙찰 완료':active?'추첨 선택':p.status==='unsold'?'유찰':'대기 중'}</b>
+      <b>{sold?'낙찰 완료':active?'선택 중':p.status==='unsold'?'유찰':'대기 중'}</b>
       {sold&&<span>{team?.name||'팀'} · <strong>{Number(p.soldPrice||0).toLocaleString()}P</strong></span>}
     </span>
   </>
 }
 
 function playUiSound(kind, s) {
- if(!s.sound||!Number(s.volume??48)||s.voice==='quiet'&&kind==='tick')return
+ if(!s.sound||!Number(s.volume??48)||(s.voice==='quiet'||s.mutedTick)&&kind==='tick')return
  try {
  const ctx=window.__gochubatAudioContext ||= new (window.AudioContext||window.webkitAudioContext)()
  if(ctx.state==='suspended')ctx.resume()
- const tones={tick:[990],select:[587,880],result:[440,659,988],bid:[784,1175],sold:[392,494,587,784,1175],unsold:[370,277,185]}
+ const velvet=s.voice==='velvet',bell=s.voice==='bell',pulse=s.voice==='pulse'
+ const tones=velvet?{tick:[330],select:[220,330],result:[293,440,554],bid:[330,494],sold:[196,294,392,494,587],unsold:[247,196,147]}:bell?{tick:[1318],select:[784,988],result:[659,988,1318],bid:[988,1480],sold:[523,784,1047,1318],unsold:[784,587]}:pulse?{tick:[160],select:[110,220],result:[165,220,330],bid:[220,440],sold:[110,165,220,330,440],unsold:[146,98]}:{tick:[990],select:[587,880],result:[440,659,988],bid:[784,1175],sold:[392,494,587,784,1175],unsold:[370,277,185]}
  const synth=s.voice==='synth',tick=kind==='tick'
- const length=tick?.046:kind==='sold'?.65:kind==='bid'?.14:.37
+ const length=tick?.046:pulse?.17:bell?.85:kind==='sold'?.65:kind==='bid'?.14:.37
  tones[kind].forEach((f,i)=>{
   const t=ctx.currentTime+i*(kind==='sold'?.084:.067)
-  for(const h of [1,2]){
+  for(const h of (bell?[1,2.71]:[1,2])){
    const osc=ctx.createOscillator(),amp=ctx.createGain()
-   osc.type=synth?'triangle':'sine'
+   osc.type=synth||pulse?'triangle':'sine'
    osc.frequency.setValueAtTime(f*h*(synth?.75:1),t)
    osc.frequency.exponentialRampToValueAtTime(f*h*(synth?.65:1)*(kind==='unsold'?.87:1),t+length)
    amp.gain.setValueAtTime(.00001,t)
@@ -258,8 +263,10 @@ function Auction({
   const normalPool=auctionPlayers.filter(p=>p.status==='waiting'&&!p.excluded);
   const unsoldPool=auctionPlayers.filter(p=>p.status==='unsold');
   const roulettePool=rouletteMode==='unsold'?unsoldPool:normalPool;
-  const filteredPlayers=auctionPlayers.filter(p=>filter==='ALL'||p.main===filter);
+  const [statusFilter,setStatusFilter]=useState('all');
+  const byLane=auctionPlayers.filter(p=>filter==='ALL'||p.main===filter||p.main==='올라이너');
   const seasonMode=settings.auctionMode==='season';
+  const filteredPlayers=byLane.filter(p=>!seasonMode||statusFilter==='all'||p.status===statusFilter);
 
   useEffect(()=>{
     if(spinning)return;
@@ -560,13 +567,13 @@ function Auction({
       ? <img src={player.imageUrl} alt="" />
       : <div className={small?'portrait-placeholder small':'portrait-placeholder'}>
           <span>{initials}</span>
-          {!small&&<i>{player?.main||'?'}</i>}
+          {!small&&<i>{lane(player?.main)||'?'}</i>}
         </div>;
   };
 
   const PlayerCard=({player})=>{
     const active=(player.id===(spinning?roulettePreviewId:currentPlayerId))&&['waiting','unsold'].includes(player.status);
-    const roleText=`${player.main}${player.sub&&player.sub!=='없음'?` / ${player.sub}`:''}`;
+    const roleText=`${lane(player.main)}${lane(player.sub)&&lane(player.sub)!=='없음'?` / ${lane(player.sub)}`:''}`;
     const team=teams.find(t=>t.id===player.soldTeamId);
 
     return <button
@@ -601,7 +608,7 @@ function Auction({
             <PlayerPortrait player={member} small/>
             <div className="mini-card-copy">
               <b>{member.name}</b>
-              <small>{member.main}{member.sub&&member.sub!=='없음'?`/${member.sub}`:''}</small>
+              <small>{lane(member.main)}{lane(member.sub)&&lane(member.sub)!=='없음'?`/${lane(member.sub)}`:''}</small>
               <span>{member.price}P</span>
             </div>
           </>:<i/>}
@@ -612,20 +619,21 @@ function Auction({
 
   const SeasonPlayerRow=({player})=>{
     const team=teams.find(t=>t.id===player.soldTeamId);
-    const active=player.id===(roulettePreviewId||currentPlayerId);
+    const active=player.status!=='sold'&&player.id===(spinning?roulettePreviewId:currentPlayerId);
     return <button
       className={`season-player-row ${active?'active':''} ${player.status}`}
       onClick={()=>['waiting','unsold'].includes(player.status)&&choosePlayer(player,false)}
       disabled={player.status==='sold'}
-      title={`${player.name} · ${player.tier} · ${player.main}${player.sub&&player.sub!=='없음'?`/${player.sub}`:''}`}
+      title={`${player.name} · ${player.tier} · ${lane(player.main)}${lane(player.sub)&&lane(player.sub)!=='없음'?`/${lane(player.sub)}`:''}`}
     >
       <div className="season-player-main">
         <b>{player.name}</b>
-        <small>{player.riotId||`${player.main}${player.sub&&player.sub!=='없음'?` / ${player.sub}`:''}`}</small>
+        {settings.ids&&<small>{player.riotId||`${lane(player.main)}${lane(player.sub)&&lane(player.sub)!=='없음'?` / ${lane(player.sub)}`:''}`}</small>}
       </div>
       <span>{player.tier}</span>
-      <em>{player.main}</em>
-      <i>{player.status==='sold'?(team?.name||'낙찰'):player.status==='unsold'?'유찰':'대기'}</i>
+      <em>{lane(player.main)}</em>
+      <i>{active?'선택 중':player.status==='sold'?'낙찰':player.status==='unsold'?'유찰':'대기'}</i>
+      {player.status==='sold'&&<b className="saleNote">{team?.name||'팀'}{settings.showCost&&'　'+Number(player.soldPrice||0).toLocaleString()+'P'}</b>}
     </button>;
   };
 
@@ -636,7 +644,7 @@ function Auction({
   >
     <header><div><small>TEAM {String(index+1).padStart(2,'0')}</small><b>{team.name}</b></div><strong>{team.points.toLocaleString()}P</strong></header>
     <div className="season-team-roster">
-      {team.roster.slice(0,6).map(m=><span key={`${team.id}-${m.id}`}>{m.name}<i>{m.main}</i></span>)}
+      {team.roster.slice(0,6).map(m=><span key={`${team.id}-${m.id}`}>{m.name}<i>{lane(m.main)}</i></span>)}
       {!team.roster.length&&<small>영입 선수 없음</small>}
       {team.roster.length>6&&<small>+{team.roster.length-6}명</small>}
     </div>
@@ -702,12 +710,12 @@ function Auction({
           className={filter===role?'active':''}
           onClick={()=>{setFilter(role);setView('board')}}
         >
-          <span>{role}</span>
+          <span>{lane(role)}</span>
         </button>)}
         <div className="arena-toolbar-actions">
           {!seasonMode&&view==='focus'&&<button onClick={()=>setView('board')}>돌아가기</button>}
           {!seasonMode&&<><button onClick={undo}>되돌리기</button><button className="danger-soft" onClick={resetAuction}>초기화</button></>}
-          {seasonMode&&<span className="season-filter-hint">포지션 필터 · 화면은 고정, 목록만 압축 표시</span>}
+          {seasonMode&&<span className="season-filter-hint">목록 필터와 무관하게 룰렛은 전체 후보에서 추첨</span>}
         </div>
       </div>
 
@@ -717,9 +725,10 @@ function Auction({
             <div><span>PLAYER POOL</span><h3>선수 풀</h3></div>
             <strong>{filteredPlayers.length}명</strong>
           </header>
+          <div className="phase">{Object.entries({all:'전체',waiting:'대기',sold:'낙찰',unsold:'유찰'}).map(([k,v])=><button key={k} data-k={k} aria-pressed={statusFilter===k} onClick={()=>setStatusFilter(k)}>{v} <b>{byLane.filter(p=>k==='all'||p.status===k).length}</b></button>)}</div>
           <div className="season-player-columns">
             {filteredPlayers.map(p=><SeasonPlayerRow key={p.id} player={p}/>)}
-            {!filteredPlayers.length&&<div className="arena-empty">해당 포지션 선수가 없습니다.</div>}
+            {!filteredPlayers.length&&<div className="arena-empty">조건에 맞는 선수가 없습니다.</div>}
           </div>
         </section>
 
@@ -728,7 +737,7 @@ function Auction({
           <div className={`season-current-player ${current?'has-player':''}`}>
             <small>{current?.tier||'선수 대기'}</small>
             <h2>{current?.name||rouletteName||'룰렛 대기'}</h2>
-            <p>{current?`${current.main}${current.sub&&current.sub!=='없음'?` / ${current.sub}`:''}`:'룰렛 또는 선수 목록에서 선수를 선택하세요.'}</p>
+            <p>{current?`${lane(current.main)}${lane(current.sub)&&lane(current.sub)!=='없음'?` / ${lane(current.sub)}`:''}`:'룰렛 또는 선수 목록에서 선수를 선택하세요.'}</p>
           </div>
 
           <div className="season-roulette-box season-roulette-buttons-only">
@@ -772,7 +781,7 @@ function Auction({
 
         <section className="draft-cards">
           {filteredPlayers.map(p=><PlayerCard key={p.id} player={p}/>)}
-          {!filteredPlayers.length&&<div className="arena-empty">해당 포지션 선수가 없습니다.</div>}
+          {!filteredPlayers.length&&<div className="arena-empty">조건에 맞는 선수가 없습니다.</div>}
         </section>
 
         <aside className="arena-team-column right">
@@ -788,7 +797,7 @@ function Auction({
           <div className="focus-player-card premium-focus-card">
             <div className="premium-card-content">
               <span className="premium-tier">{current?.tier}</span>
-              <b className="premium-role">{current?.main}{current?.sub&&current.sub!=='없음'?` / ${current.sub}`:''}</b>
+              <b className="premium-role">{lane(current?.main)}{lane(current?.sub)&&lane(current.sub)!=='없음'?` / ${lane(current.sub)}`:''}</b>
               <strong className="premium-name">{current?.name}</strong>
             </div>
           </div>
@@ -824,8 +833,8 @@ function Auction({
   </>;
 }
 
-const TIER_CODES={C:'챌린저',GM:'그랜드마스터',M:'마스터+',D:'다이아몬드',E:'에메랄드',P:'플래티넘',G:'골드',S:'실버',B:'브론즈',I:'아이언'};
-const ROLE_CODES={TOP:'TOP',탑:'TOP',JG:'JUG',JUG:'JUG',정글:'JUG',MID:'MID',미드:'MID',AD:'ADC',ADC:'ADC',원딜:'ADC',SUP:'SUP',서폿:'SUP',서포터:'SUP'};
+const TIER_CODES={C:'챌린저',GM:'그랜드마스터',M:'마스터-',D:'다이아몬드',E:'에메랄드',P:'플래티넘',G:'골드',S:'실버',B:'브론즈',I:'아이언'};
+const ROLE_CODES={ALL:'올라이너',FILL:'올라이너',올:'올라이너',올라인:'올라이너',올라이너:'올라이너',전라인:'올라이너',TOP:'TOP',탑:'TOP',JG:'JUG',JUG:'JUG',정글:'JUG',MID:'MID',미드:'MID',AD:'ADC',ADC:'ADC',원딜:'ADC',SUP:'SUP',서폿:'SUP',서포터:'SUP'};
 function parsePlayerLines(raw, strict=false){
   const errors=[];const entries=[];
   raw.split(/\r?\n/).forEach((line,index)=>{
@@ -837,13 +846,13 @@ function parsePlayerLines(raw, strict=false){
     const namedTier=TIERS.find(t=>tierInput===t||(!t.endsWith('+')&&!t.endsWith('-')&&new RegExp('^'+t+'[0-9]+(?:LP|점)?$').test(tierInput)));
     const masterPoints=tierInput.match(/^(?:M|마스터)([0-9]+)(?:LP|점)?$/);
     const code=strict?tierInput.match(/^(GM|M|C|D|E|P|G|S|B|I)(?:[0-9]+(?:LP|점)?)?$/)?.[1]:prefix;
-    const tier=tierInput==='M-'||tierInput==='마스터'?'마스터-':tierInput==='M+'?'마스터+':masterPoints&&strict?'마스터+':namedTier||TIER_CODES[code];
+    const tier=tierInput==='M-'||tierInput==='마스터'?'마스터-':tierInput==='M+'?'마스터+':masterPoints?normalizeTier(tierInput):namedTier||TIER_CODES[code];
     if(strict&&!tier){errors.push(`${index+1}행: 티어를 확인해 주세요.`);return;}
     const roleInputs=bits.slice(3).join(' ').split(/[\s,·]+/).filter(Boolean);
     const roles=roleInputs.map(x=>ROLE_CODES[x.toUpperCase()]).filter(Boolean);
     if(strict&&(roleInputs.length>2||roleInputs.some((x,i)=>!ROLE_CODES[x.toUpperCase()]&&!(i===1&&x==='없음')))){errors.push(`${index+1}행: 주라인과 부라인을 확인해 주세요.`);return;}
     if(!roles.length){errors.push(`${index+1}행: 주라인을 확인해 주세요.`);return;}
-    entries.push({name:bits[0],riotId:bits[1],tier:tier||normalizeTier(bits[2]),main:roles[0],sub:roles[1]||'없음'});
+    entries.push({name:bits[0],riotId:bits[1],tier:tier||normalizeTier(bits[2]),main:roles[0],sub:roles[0]==='올라이너'?'없음':roles[1]||'없음'});
   });
   return {entries,errors};
 }
@@ -854,7 +863,7 @@ function normalizeLibraryPlayer(player={}){
     name:String(player.name||'').trim(),
     riotId:String(player.riotId||'').trim(),
     tier:normalizeTier(player.tier),
-    main:ROLES.includes(player.main)?player.main:'TOP',
+    main:ROLE_CODES[String(player.main).toUpperCase()]||'TOP',
     sub:player.sub==='없음'||ROLES.includes(player.sub)?(player.sub||'없음'):'없음',
     imageUrl:String(player.imageUrl||'')
   };
@@ -898,10 +907,11 @@ function RoomBulkImport({players,setPlayers}){
   return <section className="winter-import">
     <div>
       <h3>선수 명단 붙여넣기</h3>
-      <p>한 줄에 한 명씩 · 이름 / 롤닉#태그 / 티어 / 주라인 / 부라인(선택)</p>
+      <p>한 줄에 한 명씩 · 이름 / 롤닉#태그 / 티어 / 주라인 / 부라인(선택) · 올라이너 입력 가능 · M0~299는 마스터−, M300부터 마스터+</p>
     </div>
     <textarea aria-label="붙여넣을 선수 명단" rows={4} value={raw} onChange={e=>{setRaw(e.target.value);setNotice('');}}
       placeholder={'정우 / 김정우#1007 / M99 / 탑 / 서폿\n채운 / 모 루#카파 주스 / E4 / 정글 / 탑'}/>
+    {preview.length>0&&<div className="signoff">{preview.map((p,i)=><span key={i}>{p.name}　{p.tier} · {lane(p.main)}</span>)}</div>}
     <div className="winter-import-footer">
       <span aria-live="polite">{notice||`추가 예정 ${preview.length}명 · 중복 제외 ${entries.length-preview.length}명`}</span>
       <button className="primary-btn" disabled={!!errors.length||!preview.length} onClick={add}>현재 방에 일괄 추가</button>
@@ -942,7 +952,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
         name:String(p.name||'선수'),
         riotId:String(p.riotId||''),
         tier:normalizeTier(p.tier),
-        main:ROLES.includes(p.main)?p.main:'TOP',
+        main:ROLE_CODES[String(p.main).toUpperCase()]||'TOP',
         sub:p.sub==='없음'||ROLES.includes(p.sub)?(p.sub||'없음'):'없음',
         status:'waiting',excluded:false,inAuction:true,
         imageUrl:p.imageUrl||'',soldTeamId:null,soldPrice:null
@@ -1064,11 +1074,11 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
   };
 
   const normalized=search.trim().toLowerCase();
-  const visible=players.filter(p=>!normalized||p.name.toLowerCase().includes(normalized)||(p.riotId||'').toLowerCase().includes(normalized)||p.tier.toLowerCase().includes(normalized)||p.main.toLowerCase().includes(normalized)||(p.sub||'').toLowerCase().includes(normalized));
+  const visible=players.filter(p=>!normalized||p.name.toLowerCase().includes(normalized)||(p.riotId||'').toLowerCase().includes(normalized)||p.tier.toLowerCase().includes(normalized)||lane(p.main).includes(normalized)||lane(p.sub||"").includes(normalized)||p.main.toLowerCase().includes(normalized)||(p.sub||'').toLowerCase().includes(normalized));
 
   const lq=librarySearch.trim().toLowerCase();
   const libraryVisible=libraryPlayers.filter(p=>
-    !lq||p.name.toLowerCase().includes(lq)||(p.riotId||'').toLowerCase().includes(lq)||p.tier.toLowerCase().includes(lq)||p.main.toLowerCase().includes(lq)||(p.sub||'').toLowerCase().includes(lq)
+    !lq||p.name.toLowerCase().includes(lq)||(p.riotId||'').toLowerCase().includes(lq)||p.tier.toLowerCase().includes(lq)||lane(p.main).includes(lq)||lane(p.sub||"").includes(lq)||p.main.toLowerCase().includes(lq)||(p.sub||'').toLowerCase().includes(lq)
   );
   return <section className="panel full-panel">
     <div className="panel-title"><div><span>PLAYER DATABASE</span><h2>선수 관리</h2></div><b>현재 방 {players.length}명</b></div>
@@ -1101,16 +1111,16 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
           <input value={libraryForm.name} onChange={e=>setLibraryForm({...libraryForm,name:e.target.value})} placeholder="이름"/>
           <input value={libraryForm.riotId} onChange={e=>setLibraryForm({...libraryForm,riotId:e.target.value})} placeholder="롤닉네임#태그"/>
           <select value={libraryForm.tier} onChange={e=>setLibraryForm({...libraryForm,tier:e.target.value})}>{TIERS.map(t=><option key={t}>{t}</option>)}</select>
-          <select value={libraryForm.main} onChange={e=>setLibraryForm({...libraryForm,main:e.target.value})}>{ROLES.map(r=><option key={r}>{r}</option>)}</select>
-          <select value={libraryForm.sub} onChange={e=>setLibraryForm({...libraryForm,sub:e.target.value})}><option>없음</option>{ROLES.map(r=><option key={r}>{r}</option>)}</select>
+          <select value={libraryForm.main} onChange={e=>setLibraryForm({...libraryForm,main:e.target.value})}>{ROLES.map(r=><option key={r} value={r}>{lane(r)}</option>)}</select>
+          <select value={libraryForm.sub} onChange={e=>setLibraryForm({...libraryForm,sub:e.target.value})}><option>없음</option>{ROLES.map(r=><option key={r} value={r}>{lane(r)}</option>)}</select>
           <button className="primary-btn" disabled={libraryBusy} onClick={addPermanent}>영구 등록</button>
         </div>
 
         <details className="permanent-bulk-details">
           <summary>여러 명 한 번에 등록</summary>
           <div className="bulk-entry permanent-bulk">
-            <div><span>QUICK IMPORT</span><h3>여러 명 한 번에 등록</h3><small>예: 유노/퀸카조미연#KR1/M991/AD · 정우/김정우#1007/D1/JG TOP</small></div>
-            <textarea value={libraryBulk} onChange={e=>setLibraryBulk(e.target.value)} placeholder={'유노/퀸카조미연#KR1/M991/AD\n정우/김정우#1007/D1/JG TOP'} rows={4}/>
+            <div><span>QUICK IMPORT</span><h3>여러 명 한 번에 등록</h3><small>예: 유노/퀸카조미연#KR1/M991/원딜 · 정우/김정우#1007/D1/정글 탑</small></div>
+            <textarea value={libraryBulk} onChange={e=>setLibraryBulk(e.target.value)} placeholder={'유노/퀸카조미연#KR1/M991/원딜\n정우/김정우#1007/D1/정글 탑'} rows={4}/>
             <button disabled={libraryBusy} onClick={importPermanentBulk}>등록 / 기존 선수 업데이트</button>
           </div>
         </details>
@@ -1127,7 +1137,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
             return <div className={`permanent-player-row simple ${inRoom?'in-room':''}`} key={p.libraryId}>
               <div className="permanent-player-name"><b>{p.name}</b><small>{p.riotId||'롤 닉네임 미등록'}</small></div>
               <span className="permanent-tier">{p.tier}</span>
-              <span>{p.main}{p.sub&&p.sub!=='없음'?` / ${p.sub}`:''}</span>
+              <span>{lane(p.main)}{lane(p.sub)&&lane(p.sub)!=='없음'?` / ${lane(p.sub)}`:''}</span>
               <div className="row-actions">
                 <button className={inRoom?'added-player-btn':'add-player-btn'} disabled={inRoom} onClick={()=>addLibraryPlayerToRoom(p)}>{inRoom?'추가됨':'추가'}</button>
                 <button onClick={()=>{setLibraryEditId(p.libraryId);setLibraryEditDraft({...p})}}>수정</button>
@@ -1163,8 +1173,8 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
       <input value={f.name} onChange={e=>setF({...f,name:e.target.value})} onKeyDown={e=>e.key==='Enter'&&add()} placeholder="임시 선수 이름"/>
       <input value={f.riotId} onChange={e=>setF({...f,riotId:e.target.value})} placeholder="롤닉네임#태그"/>
       <select value={f.tier} onChange={e=>setF({...f,tier:e.target.value})}>{TIERS.map(t=><option key={t}>{t}</option>)}</select>
-      <select value={f.main} onChange={e=>setF({...f,main:e.target.value})}>{ROLES.map(r=><option key={r}>{r}</option>)}</select>
-      <select value={f.sub} onChange={e=>setF({...f,sub:e.target.value})}><option>없음</option>{ROLES.map(r=><option key={r}>{r}</option>)}</select>
+      <select value={f.main} onChange={e=>setF({...f,main:e.target.value})}>{ROLES.map(r=><option key={r} value={r}>{lane(r)}</option>)}</select>
+      <select value={f.sub} onChange={e=>setF({...f,sub:e.target.value})}><option>없음</option>{ROLES.map(r=><option key={r} value={r}>{lane(r)}</option>)}</select>
       <button onClick={add}>현재 방에만 추가</button>
     </div>
 
@@ -1174,7 +1184,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
     <div className="player-table selectable-player-table simple-room-list">
       <div className="table-head"><span>선수</span><span>티어</span><span>주라인</span><span>부라인</span><span>상태</span><span/></div>
       {visible.map(p=><div className="table-row" key={p.id}>
-        <b>{p.name}{p.riotId&&<small className="player-riot-id">{p.riotId}</small>}</b><span>{p.tier}</span><span>{p.main}</span><span>{p.sub||'없음'}</span>
+        <b>{p.name}{p.riotId&&<small className="player-riot-id">{p.riotId}</small>}</b><span>{p.tier}</span><span>{lane(p.main)}</span><span>{lane(p.sub)||'없음'}</span>
         <span className={`wait-tag ${p.status}`}>{p.status==='waiting'?'대기':p.status==='sold'?'낙찰':'유찰 매물'}</span>
         <div className="row-actions">
           {p.status!=='waiting'&&<button onClick={()=>onRecoverPlayer?.(p)}>복구</button>}
@@ -1193,8 +1203,8 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
         <label>롤 닉네임#태그<input value={libraryEditDraft.riotId||''} onChange={e=>setLibraryEditDraft({...libraryEditDraft,riotId:e.target.value})}/></label>
         <label>티어<select value={libraryEditDraft.tier} onChange={e=>setLibraryEditDraft({...libraryEditDraft,tier:e.target.value})}>{TIERS.map(t=><option key={t}>{t}</option>)}</select></label>
         <div className="edit-roles">
-          <label>주라인<select value={libraryEditDraft.main} onChange={e=>setLibraryEditDraft({...libraryEditDraft,main:e.target.value})}>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label>
-          <label>부라인<select value={libraryEditDraft.sub||'없음'} onChange={e=>setLibraryEditDraft({...libraryEditDraft,sub:e.target.value})}><option>없음</option>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label>
+          <label>주라인<select value={libraryEditDraft.main} onChange={e=>setLibraryEditDraft({...libraryEditDraft,main:e.target.value})}>{ROLES.map(r=><option key={r} value={r}>{lane(r)}</option>)}</select></label>
+          <label>부라인<select value={libraryEditDraft.sub||'없음'} onChange={e=>setLibraryEditDraft({...libraryEditDraft,sub:e.target.value})}><option>없음</option>{ROLES.map(r=><option key={r} value={r}>{lane(r)}</option>)}</select></label>
         </div>
         <button className="primary-btn" disabled={libraryBusy} onClick={saveLibraryEdit}>선수 보관함에 저장</button>
       </section>
@@ -1205,7 +1215,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
       <label>이름<input value={p.name} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,name:e.target.value}:x))}/></label>
       <label>롤 닉네임#태그<input value={p.riotId||''} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,riotId:e.target.value}:x))}/></label>
       <label>티어<select value={p.tier} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,tier:e.target.value}:x))}>{TIERS.map(t=><option key={t}>{t}</option>)}</select></label>
-      <div className="edit-roles"><label>주라인<select value={p.main} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,main:e.target.value}:x))}>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label><label>부라인<select value={p.sub||'없음'} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,sub:e.target.value}:x))}><option>없음</option>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label></div>
+      <div className="edit-roles"><label>주라인<select value={p.main} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,main:e.target.value}:x))}>{ROLES.map(r=><option key={r} value={r}>{lane(r)}</option>)}</select></label><label>부라인<select value={p.sub||'없음'} onChange={e=>setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,sub:e.target.value}:x))}><option>없음</option>{ROLES.map(r=><option key={r} value={r}>{lane(r)}</option>)}</select></label></div>
       <div className="edit-save-row"><button className="room-save" onClick={()=>setEditId(null)}>현재 방만 저장</button><button className="primary-btn" disabled={!libraryLoaded||libraryBusy} onClick={()=>saveRoomPlayerToLibrary(p)}>{p.libraryId?'선수 보관함에도 반영':'선수 보관함에 등록'}</button></div>
       {!libraryLoaded&&<small>선수 보관함에도 저장하려면 위에서 먼저 보관함을 연결해 주세요.</small>}
     </section></div>})()}
@@ -1214,7 +1224,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
 function FullPlayerList({players,teams,setActive,setCurrentPlayerId}){
   const [filter,setFilter]=useState('ALL');
   const auctionPlayers=players.filter(p=>p.inAuction!==false);
-  const shown=auctionPlayers.filter(p=>filter==='ALL'||p.main===filter);
+  const shown=auctionPlayers.filter(p=>filter==='ALL'||p.main===filter||p.main==='올라이너');
   const choose=(p)=>{setCurrentPlayerId(p.id);setActive('auction')};
   return <section className="team-list-screen full-list-page">
     <div className="panel-title page-switch-title">
@@ -1224,11 +1234,11 @@ function FullPlayerList({players,teams,setActive,setCurrentPlayerId}){
         <button onClick={()=>setActive('teams')}>팀 목록</button>
       </div>
     </div>
-    <div className="list-filter-large">{['ALL',...ROLES].map(r=><button key={r} className={filter===r?'active':''} onClick={()=>setFilter(r)}>{r}</button>)}</div>
+    <div className="list-filter-large">{['ALL',...ROLES].map(r=><button key={r} className={filter===r?'active':''} onClick={()=>setFilter(r)}>{lane(r)}</button>)}</div>
     <div className="standalone-player-grid">
       {shown.map(p=>{
         const team=teams.find(t=>t.id===p.soldTeamId);
-        const roles=`${p.main}${p.sub&&p.sub!=='없음'?` / ${p.sub}`:''}`;
+        const roles=`${lane(p.main)}${lane(p.sub)&&lane(p.sub)!=='없음'?` / ${lane(p.sub)}`:''}`;
         return <button key={p.id} className={`draft-face standalone ${p.status==='sold'?'completed':''} ${p.status==='unsold'?'unsold':''}`} onClick={()=>['waiting','unsold'].includes(p.status)&&choose(p)}>
           <DraftFace p={p} team={team} />
     </button>
@@ -1246,7 +1256,7 @@ function TeamList({teams,setActive}){
         <div className="team-list-members">
           {team.roster.length?team.roster.map(m=><div className="team-list-member" key={`${team.id}-${m.id}`}>
             <div className="mini-avatar">{(m.name||'?').slice(0,2)}</div>
-            <div><b>{m.name}</b><small>{m.tier} · {m.main}{m.sub&&m.sub!=='없음'?`/${m.sub}`:''}</small></div>
+            <div><b>{m.name}</b><small>{m.tier} · {lane(m.main)}{lane(m.sub)&&lane(m.sub)!=='없음'?`/${lane(m.sub)}`:''}</small></div>
             <strong>{Number(m.price||0).toLocaleString()}P</strong>
           </div>):<div className="team-list-empty">아직 영입한 선수가 없습니다.</div>}
         </div>
@@ -1295,7 +1305,7 @@ function Roulette({players,setPlayers,setActive,setCurrentPlayerId}) {
             className={off?'roulette-entry excluded':'roulette-entry'}
             onClick={()=>p.status==='waiting'&&setPlayers(ps=>ps.map(x=>x.id===p.id?{...x,excluded:!x.excluded}:x))}
           >
-            <div><b>{p.name}</b><small>{p.tier} · {p.main}</small></div>
+            <div><b>{p.name}</b><small>{p.tier} · {lane(p.main)}</small></div>
             <span>{p.status!=='waiting'?'경매 완료':p.excluded?'제외됨':'참가'}</span>
           </button>
         })}
@@ -1391,10 +1401,12 @@ function SettingsView({settings,setSettings,teams,setTeams,onResetAll,hasProgres
     <section className="studio">
     <div className="studio-preview" {...skin(d)}><small>STUDIO　 /　 PREVIEW</small><strong>{d.title}</strong><span>화르륵 파이리　·　낙찰 완료　750P</span></div>
     <div><h3>방송 연출</h3>
-    <label>무대<select value={d.backdrop||'eclipse'} onChange={e=>setD({...d,backdrop:e.target.value})}><option value="eclipse">일월의 계곡</option><option value="winter">설원 마을</option><option value="forest">버섯 숲</option><option value="plain">단색 스튜디오</option></select></label>
+    <label>무대<select value={d.backdrop||'eclipse'} onChange={e=>setD({...d,backdrop:e.target.value})}><option value="polar">오로라 베일</option><option value="onyx">블랙 오닉스</option><option value="ember">앰버 라운지</option><option value="eclipse">일월의 계곡</option><option value="winter">설원 마을</option><option value="forest">버섯 숲</option><option value="plain">단색 스튜디오</option></select></label>
     <label>배경 밝기　{d.light??65}%<input type="range" min="0" max="100" value={d.light??65} onChange={e=>setD({...d,light:+e.target.value})}/></label>
-    <label>사운드<select value={d.voice||'glass'} onChange={e=>setD({...d,voice:e.target.value})}><option value="glass">크리스털</option><option value="synth">신스</option><option value="quiet">크리스털 · 룰렛 틱 제외</option></select></label>
+    <label>사운드<select value={d.voice||'glass'} onChange={e=>setD({...d,voice:e.target.value})}><option value="velvet">벨벳 · 저음 화음</option><option value="bell">벨 · 긴 잔향</option><option value="pulse">펄스 · 짧은 전자음</option><option value="glass">크리스털</option><option value="synth">신스</option><option value="quiet">크리스털 · 룰렛 틱 제외</option></select></label>
     <label>음량　{d.volume??48}%<input type="range" min="0" max="100" value={d.volume??48} onChange={e=>setD({...d,volume:+e.target.value})}/></label>
+    <label>명단 간격<select value={d.density||'normal'} onChange={e=>setD({...d,density:e.target.value})}><option value="normal">표준</option><option value="dense">간결하게</option><option value="large">크게 보기</option></select></label>
+    {Object.entries({ids:'명단에 롤 ID 표시',showCost:'명단에 낙찰가 표시',mutedTick:'룰렛 진행음만 끄기'}).map(([k,label])=><label className="optin" key={k}><input type="checkbox" checked={!!d[k]} onChange={e=>setD({...d,[k]:e.target.checked})}/>{label}</label>)}
     <div className="listen">{[['result','추첨'],['bid','입찰'],['sold','낙찰'],['unsold','유찰']].map(([k,v])=><button type="button" key={k} disabled={!d.sound} onClick={()=>playUiSound(k,d)}>{v} 듣기</button>)}</div>
     </div></section>
     <div className="settings-grid settings-grid-no-count">
@@ -1565,11 +1577,11 @@ function Watch({
       <section className="spectator-current-card">
         <span className="spectator-label">CURRENT PLAYER</span>
         <div className="spectator-player-row">
-          <div className="spectator-role-orb">{current?.main??'?'}</div>
+          <div className="spectator-role-orb">{lane(current?.main)??'?'}</div>
           <div>
             <small>{current?.tier??'선수 없음'}</small>
             <h3>{current?.name??'룰렛을 기다리는 중'}</h3>
-            <p>{current?`${current.main} / ${current.sub}`:'다음 선수를 추첨해주세요.'}</p>
+            <p>{current?`${lane(current.main)} / ${lane(current.sub)}`:'다음 선수를 추첨해주세요.'}</p>
           </div>
         </div>
 
@@ -1614,7 +1626,7 @@ function Watch({
     <section className="spectator-unsold-section">
       <div className="spectator-section-title"><div><span>UNSOLD PLAYERS</span><h3>유찰 선수</h3></div><b>{unsoldList.length}명</b></div>
       <div className="spectator-unsold-list">
-        {unsoldList.length?unsoldList.slice(0,12).map(x=><div className="spectator-unsold-row" key={x.id}><div><b>{x.player}</b><small>{x.tier||''}{x.main?` · ${x.main}/${x.sub}`:''}</small></div><span>{x.time}</span></div>):<div className="watch-empty">현재 유찰된 선수가 없습니다.</div>}
+        {unsoldList.length?unsoldList.slice(0,12).map(x=><div className="spectator-unsold-row" key={x.id}><div><b>{x.player}</b><small>{x.tier||''}{lane(x.main)?` · ${lane(x.main)}/${lane(x.sub)}`:''}</small></div><span>{x.time}</span></div>):<div className="watch-empty">현재 유찰된 선수가 없습니다.</div>}
       </div>
     </section>
 
@@ -1640,7 +1652,7 @@ function Watch({
                     <b>{member.name}</b>
                     <small>
                       {member.tier||''}
-                      {member.main?` · ${member.main}/${member.sub}`:''}
+                      {lane(member.main)?` · ${lane(member.main)}/${lane(member.sub)}`:''}
                     </small>
                   </div>
                   <strong>{Number(member.price||0).toLocaleString()}P</strong>
@@ -1662,7 +1674,7 @@ function Presentation({settings,teams,players,recent,currentPlayerId,livePrice,l
  const current=players.find(p=>p.id===currentPlayerId);
  const [rName,setRName]=useState('대기 중'); const [rActive,setRActive]=useState(false);
  useEffect(()=>{const e=spectatorEvent;if(!e)return;if(e.type==='roulette-start'){setRActive(true);setRName('추첨 시작')}if(e.type==='roulette-preview'){setRActive(true);setRName(e.name)}if(e.type==='roulette-result'){setRActive(false);setRName(e.player?.name||'결과')}},[spectatorEvent]);
- return <div className="presentation-screen"><header><div><span>GOCHUBAT AUCTION</span><h1>{settings.title}</h1></div></header><main><section className="presentation-player"><div className="presentation-role">{current?.main??'?'}</div><div><small>{current?.tier??'선수 없음'}</small><h2>{current?.name??'다음 룰렛 대기'}</h2><p>{current?`${current.main} / ${current.sub}`:'룰렛을 기다리는 중'}</p></div></section><section className="presentation-bid"><span>현재 입찰가</span><strong>{Number(livePrice||0).toLocaleString()}P</strong><p>{liveTeamName||'입찰 팀 없음'}</p></section><section className="presentation-roulette"><div className={rActive?'presentation-wheel active':'presentation-wheel'}><Dices size={40}/></div><strong>{rName}</strong><small>{rActive?'룰렛 진행 중':'다음 추첨 대기'}</small></section></main><footer><div className="presentation-teams">{teams.map(t=><article key={t.id}><header><b>{t.name}</b><strong>{t.points.toLocaleString()}P</strong></header><div>{t.roster.map(m=><span key={`${t.id}-${m.id}`}>{m.name}<i>{m.price}P</i></span>)}</div></article>)}</div><div className="presentation-side"><section><h3>최근 낙찰</h3>{recent.slice(0,5).map(x=><p key={x.id}>{x.player}<b>{x.team} · {x.price}P</b></p>)}</section><section><h3>유찰</h3>{unsoldList.slice(0,5).map(x=><p key={x.id}>{x.player}</p>)}</section></div></footer></div>;
+ return <div className="presentation-screen"><header><div><span>GOCHUBAT AUCTION</span><h1>{settings.title}</h1></div></header><main><section className="presentation-player"><div className="presentation-role">{lane(current?.main)??'?'}</div><div><small>{current?.tier??'선수 없음'}</small><h2>{current?.name??'다음 룰렛 대기'}</h2><p>{current?`${lane(current.main)} / ${lane(current.sub)}`:'룰렛을 기다리는 중'}</p></div></section><section className="presentation-bid"><span>현재 입찰가</span><strong>{Number(livePrice||0).toLocaleString()}P</strong><p>{liveTeamName||'입찰 팀 없음'}</p></section><section className="presentation-roulette"><div className={rActive?'presentation-wheel active':'presentation-wheel'}><Dices size={40}/></div><strong>{rName}</strong><small>{rActive?'룰렛 진행 중':'다음 추첨 대기'}</small></section></main><footer><div className="presentation-teams">{teams.map(t=><article key={t.id}><header><b>{t.name}</b><strong>{t.points.toLocaleString()}P</strong></header><div>{t.roster.map(m=><span key={`${t.id}-${m.id}`}>{m.name}<i>{m.price}P</i></span>)}</div></article>)}</div><div className="presentation-side"><section><h3>최근 낙찰</h3>{recent.slice(0,5).map(x=><p key={x.id}>{x.player}<b>{x.team} · {x.price}P</b></p>)}</section><section><h3>유찰</h3>{unsoldList.slice(0,5).map(x=><p key={x.id}>{x.player}</p>)}</section></div></footer></div>;
 }
 
 
@@ -2078,14 +2090,14 @@ function BroadcastView({roomCode}) {
       <div className="cast-player" key={eventId}>
         <small>{drawing?'선수 추첨 중':current?'현재 선수':event?.type==='sold'?'낙찰 완료':event?.type==='unsold'?'유찰':'다음 선수 대기'}</small>
         <h2>{drawing?(reel||'추첨 시작'):current?.name??(event?.type==='sold'?event.sale?.player:event?.type==='unsold'?event.player:'다음 추첨을 기다리는 중')}</h2>
-        {current&&<p>{[current.tier,current.main,current.sub==='없음'?null:current.sub].filter(Boolean).join(' · ')}</p>}
+        {current&&<p>{[current.tier,lane(current.main),lane(current.sub)==='없음'?null:lane(current.sub)].filter(Boolean).join(' · ')}</p>}
       </div>
       <div className="cast-price"><small>{!current&&last?'최근 낙찰가':'현재 입찰가'}</small><strong>{current||last?Number(current?state.livePrice||0:last.price).toLocaleString():'—'}<em> P</em></strong>{!current&&last&&<p>{last.player} · {last.team}</p>}</div>
     </section>
     <section className="cast-teams" aria-label="팀별 명단">
       {teams.map(team=><article key={team.id}>
         <header><h3>{team.name}</h3><strong>{Number(team.points).toLocaleString()}P</strong></header>
-        <ul>{team.roster.length?team.roster.map(member=><li key={member.id}><span>{member.name}</span><small>{member.main} · {Number(member.price).toLocaleString()}P</small></li>):<li>영입 선수 없음</li>}</ul>
+        <ul>{team.roster.length?team.roster.map(member=><li key={member.id}><span>{member.name}</span><small>{lane(member.main)} · {Number(member.price).toLocaleString()}P</small></li>):<li>영입 선수 없음</li>}</ul>
       </article>)}
     </section>
   </main>;
