@@ -125,3 +125,8 @@ html body .single-shell .arena-filter-bar>button:last-of-type{width:auto!importa
 html body .studio label.optin{display:flex!important;align-items:center;gap:10px;padding:6px}
 .studio .optin input{width:18px!important;height:18px!important;accent-color:#73e8c8}
 @media(max-width:1050px){html body .command-deck .season-player-columns{max-height:52vh;flex:none}}
+html body .single-shell .command-deck .season-player-row:is(button):has(.tierCell){grid-template-columns:minmax(0,1fr) max(78px,6.5em) 50px 54px!important;font-size:12px!important}
+html body .single-shell .command-deck button.season-player-row>span.tierCell{white-space:nowrap!important;text-align:center;letter-spacing:-.025em;overflow:visible!important;text-overflow:clip!important;font-size:12px!important}
+html body .single-shell .command-deck button.season-player-row>em.positionCell{display:grid;justify-items:center;align-content:center;white-space:nowrap!important;gap:2px;line-height:1.2!important}
+.positionCell b{font-size:12px;color:#f4f8ff}
+html body .single-shell .command-deck button.season-player-row .positionCell span{font:600 11px/1.15 system-ui!important;color:#afc4de!important;white-space:nowrap!important}

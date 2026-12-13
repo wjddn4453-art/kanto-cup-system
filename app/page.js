@@ -630,8 +630,8 @@ function Auction({
         <b>{player.name}</b>
         {settings.ids&&<small>{player.riotId||`${lane(player.main)}${lane(player.sub)&&lane(player.sub)!=='없음'?` / ${lane(player.sub)}`:''}`}</small>}
       </div>
-      <span>{player.tier}</span>
-      <em>{lane(player.main)}</em>
+      <span className="tierCell">{player.tier}</span>
+      <em className="positionCell"><b>{lane(player.main)}</b>{player.sub&&player.sub!=='없음'&&player.sub!==player.main&&<span>{lane(player.sub)}</span>}</em>
       <i>{active?'선택 중':player.status==='sold'?'낙찰':player.status==='unsold'?'유찰':'대기'}</i>
       {player.status==='sold'&&<b className="saleNote">{team?.name||'팀'}{settings.showCost&&'　'+Number(player.soldPrice||0).toLocaleString()+'P'}</b>}
     </button>;
