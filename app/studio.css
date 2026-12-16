@@ -130,3 +130,9 @@ html body .single-shell .command-deck button.season-player-row>span.tierCell{whi
 html body .single-shell .command-deck button.season-player-row>em.positionCell{display:grid;justify-items:center;align-content:center;white-space:nowrap!important;gap:2px;line-height:1.2!important}
 .positionCell b{font-size:12px;color:#f4f8ff}
 html body .single-shell .command-deck button.season-player-row .positionCell span{font:600 11px/1.15 system-ui!important;color:#afc4de!important;white-space:nowrap!important}
+
+html body .single-shell .command-deck button.season-player-row:is(button):has(.tierCell){grid-template-columns:minmax(0,1fr) 78px 46px minmax(62px,max-content)!important;min-height:52px!important;grid-template-rows:auto!important;align-items:center!important}
+html body .single-shell .command-deck button.season-player-row>i{height:auto!important;display:grid!important;align-content:center;line-height:15px!important;padding:4px 2px!important;gap:1px}
+html body .single-shell .command-deck button.season-player-row>i:has(.wonCost){font-size:11px!important;padding:2px!important}
+html body .single-shell .command-deck .wonCost{color:#041f26!important;font:950 15px/17px system-ui!important;letter-spacing:-.04em;white-space:nowrap}
+html body .single-shell .command-deck .season-player-row.sold .season-player-main small{color:#82ffda!important;font-weight:750}
