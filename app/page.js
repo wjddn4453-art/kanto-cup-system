@@ -190,7 +190,7 @@ function DraftFace({p,team,active}){
     <span className="tierline">{p.tier}</span>
     <b className="lanes">{lane(p.main)}{lane(p.sub)&&lane(p.sub)!=='없음'?'  /  '+lane(p.sub):''}</b>
     <span className="outcome">
-      <b>{sold?'낙찰 완료':active?'선택 중':p.status==='unsold'?(p.unsoldCount>=2?'배정 대기':'유찰'):'대기 중'}</b>
+      <b>{sold?'낙찰 완료':active?'선택 중':p.status==='unsold'?((p.retryExcluded??(p.unsoldCount>=2))?'추첨 제외':'유찰'):'대기 중'}</b>
       {sold&&<span>{team?.name||'팀'} · <strong>{Number(p.soldPrice||0).toLocaleString()}P</strong></span>}
     </span>
   </>
@@ -261,7 +261,13 @@ function Auction({
   const waiting=auctionPlayers.filter(p=>p.status==='waiting');
   const current=auctionPlayers.find(p=>p.id===currentPlayerId);
   const normalPool=auctionPlayers.filter(p=>p.status==='waiting'&&!p.excluded);
-  const unsoldPool=auctionPlayers.filter(p=>p.status==='unsold'&&!(p.unsoldCount>=2));
+  const retryDialog=useRef(null);
+  const unsoldPlayers=auctionPlayers.filter(p=>p.status==='unsold');
+  const unsoldPool=unsoldPlayers.filter(p=>!(p.retryExcluded??(p.unsoldCount>=2)));
+  const toggleRetry=(id,excluded)=>{
+    if(spinning)return;
+    setPlayers(ps=>ps.map(p=>p.id===id&&p.status==='unsold'?{...p,retryExcluded:excluded}:p));
+  };
   const roulettePool=rouletteMode==='unsold'?unsoldPool:normalPool;
   const [statusFilter,setStatusFilter]=useState('all');
   const byLane=auctionPlayers.filter(p=>filter==='ALL'||p.main===filter||p.main==='올라이너');
@@ -491,9 +497,8 @@ function Auction({
 
   const markUnsold=()=>{
     if(spinning||!current||!['waiting','unsold'].includes(current.status))return;
-    if(current.status==='unsold'&&current.unsoldCount>=2)return alert('이미 두 번 유찰됐습니다. 빈자리가 있는 팀을 선택해 직접 배정하세요.');
-    const unsoldCount=current.status==='unsold'?2:1;
-    const result=unsoldCount===2?'2차 유찰 · 배정 대기':'1차 유찰';
+    const unsoldCount=current.status==='unsold'?Number(current.unsoldCount||1)+1:1;
+    const result=unsoldCount+'차 유찰'+(unsoldCount>=2?' · 룰렛 제외':'');
     snapshot(`${current.name} ${result}`);
     const entry={
       id:Date.now(),
@@ -504,7 +509,7 @@ function Auction({
       sub:current.sub,
       time:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})
     };
-    setPlayers(ps=>ps.map(p=>p.id===current.id?{...p,status:'unsold',unsoldCount,excluded:true}:p));
+    setPlayers(ps=>ps.map(p=>p.id===current.id?{...p,status:'unsold',unsoldCount,retryExcluded:unsoldCount>=2,excluded:true}:p));
     setUnsoldList?.(u=>[entry,...u.filter(x=>x.playerId?x.playerId!==current.id:x.player!==current.name)].slice(0,30));
     setAuctionLog(l=>[{id:Date.now()+2,type:'unsold',text:`${current.name} ${result}`,time:entry.time},...l].slice(0,100));
     setOverlay({type:'unsold',player:current.name});
@@ -539,7 +544,7 @@ function Auction({
   const resetAuction=()=>{
     if(spinning||assignModal)return;
     if(!confirm('경매 진행 상태를 초기화할까요? 선수 명단은 유지되고 팀 배정, 포인트, 유찰, 낙찰 기록과 로그가 초기화됩니다.'))return;
-    setPlayers(ps=>ps.map(p=>({...p,status:'waiting',unsoldCount:0,excluded:false,soldTeamId:null,soldPrice:null})));
+    setPlayers(ps=>ps.map(p=>({...p,status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,soldTeamId:null,soldPrice:null})));
     setTeams(makeTeams(settings));
     setRecent([]);
     setUnsoldList?.([]);
@@ -635,7 +640,7 @@ function Auction({
       </div>
       <span className="tierCell">{player.tier}</span>
       <em className="positionCell"><b>{lane(player.main)}</b>{player.sub&&player.sub!=='없음'&&player.sub!==player.main&&<span>{lane(player.sub)}</span>}</em>
-      <i>{active?'선택 중':player.status==='sold'?'낙찰':player.status==='unsold'?(player.unsoldCount>=2?'배정 대기':'유찰'):'대기'}
+      <i>{active?'선택 중':player.status==='sold'?'낙찰':player.status==='unsold'?((player.retryExcluded??(player.unsoldCount>=2))?'추첨 제외':'유찰'):'대기'}
         {player.status==='sold'&&settings.showCost&&<strong className="wonCost">{Number(player.soldPrice||0).toLocaleString()}P</strong>}
       </i>
     </button>;
@@ -690,6 +695,20 @@ function Auction({
     </div>}
 
     <div className={`draft-arena-shell command-deck ${seasonMode?'winter-season':'winter-card'} ${settings.animation?'':'motion-off'}`}>
+      <dialog ref={retryDialog} id="retry-picker" aria-label="재경매 명단">
+        <div><b>재경매 명단</b><button onClick={()=>retryDialog.current.close()}>닫기</button></div>
+        <p>두 번 이상 유찰되면 자동으로 빠집니다. 이름을 눌러 다시 넣거나 제외하세요. 변경은 바로 저장됩니다.</p>
+        <section>{unsoldPlayers.map(p=>{
+          const included=unsoldPool.includes(p);
+          return <button key={p.id} aria-pressed={included} onClick={()=>toggleRetry(p.id,included)}>
+            <span>{p.name}<small>{lane(p.main)} · {p.unsoldCount||1}회 유찰</small></span>
+            <b>{included?'✓ 포함':'제외'}</b>
+          </button>
+        })}</section>
+        <div>전체 {unsoldPlayers.length}명 · 제외 {unsoldPlayers.length-unsoldPool.length}명
+          <button disabled={!unsoldPool.length||spinning} onClick={()=>{retryDialog.current.close();spinRoulette('unsold')}}>{unsoldPool.length}명 룰렛 시작</button>
+        </div>
+      </dialog>
       <header className="arena-toolbar premium-toolbar">
         <div className="draft-progress"><small>낙찰 현황</small><strong>{auctionPlayers.filter(p=>p.status==='sold').length} / {auctionPlayers.length}명</strong><progress value={auctionPlayers.filter(p=>p.status==='sold').length} max={auctionPlayers.length||1}/></div>
         <div className="arena-title">
@@ -703,7 +722,7 @@ function Auction({
           </div>
           <div>
             <button onClick={()=>spinRoulette('normal')} disabled={spinning||!normalPool.length}>{spinning&&rouletteMode==='normal'?'추첨 중':'일반 룰렛'}</button>
-            <button className="unsold-spin" onClick={()=>spinRoulette('unsold')} disabled={spinning||!unsoldPool.length}>{spinning&&rouletteMode==='unsold'?'추첨 중':`재경매 ${unsoldPool.length}`}</button>
+            <button className="unsold-spin" onClick={()=>retryDialog.current.showModal()} disabled={spinning||!unsoldPlayers.length}>{spinning&&rouletteMode==='unsold'?'추첨 중':`재경매 ${unsoldPool.length}/${unsoldPlayers.length} ▾`}</button>
           </div>
         </div>
       </header>
@@ -747,7 +766,7 @@ function Auction({
           <div className="season-roulette-box season-roulette-buttons-only">
             <div className="season-roulette-actions">
               <button className="primary-btn" onClick={()=>spinRoulette('normal')} disabled={spinning||!normalPool.length}>{spinning&&rouletteMode==='normal'?'추첨 중':'일반 룰렛'}</button>
-              <button onClick={()=>spinRoulette('unsold')} disabled={spinning||!unsoldPool.length}>{spinning&&rouletteMode==='unsold'?'추첨 중':`재경매 ${unsoldPool.length}`}</button>
+              <button onClick={()=>retryDialog.current.showModal()} disabled={spinning||!unsoldPlayers.length}>{spinning&&rouletteMode==='unsold'?'추첨 중':`재경매 ${unsoldPool.length}/${unsoldPlayers.length} ▾`}</button>
             </div>
           </div>
 
@@ -831,7 +850,7 @@ function Auction({
         <span>경매 명단 {auctionPlayers.length}명</span>
         <span>대기 {waiting.length}명</span>
         <span>낙찰 {auctionPlayers.filter(p=>p.status==='sold').length}명</span>
-        <span>유찰 {unsoldPool.length}명</span><span>배정 대기 {auctionPlayers.filter(p=>p.status==='unsold'&&p.unsoldCount>=2).length}명</span>
+        <span>유찰 {unsoldPool.length}명</span><span>추첨 제외 {unsoldPlayers.length-unsoldPool.length}명</span>
       </footer>
     </div>
   </>;
@@ -897,7 +916,7 @@ function RoomBulkImport({players,setPlayers}){
   const add=()=>{
     if(errors.length||!preview.length)return;
     const candidates=preview.map(entry=>({
-      ...entry,id:crypto.randomUUID(),libraryId:null,status:'waiting',unsoldCount:0,excluded:false,
+      ...entry,id:crypto.randomUUID(),libraryId:null,status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,
       inAuction:true,imageUrl:'',soldTeamId:null,soldPrice:null
     }));
     setPlayers(existing=>{
@@ -958,7 +977,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
         tier:normalizeTier(p.tier),
         main:ROLE_CODES[String(p.main).toUpperCase()]||'TOP',
         sub:p.sub==='없음'||ROLES.includes(p.sub)?(p.sub||'없음'):'없음',
-        status:'waiting',unsoldCount:0,excluded:false,inAuction:true,
+        status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,inAuction:true,
         imageUrl:p.imageUrl||'',soldTeamId:null,soldPrice:null
       })));
     }catch{
@@ -970,7 +989,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
 
   const add=()=>{
     if(!f.name.trim())return;
-    setPlayers(p=>[...p,{id:crypto.randomUUID(),libraryId:null,...f,name:f.name.trim(),riotId:f.riotId.trim(),status:'waiting',unsoldCount:0,excluded:false,inAuction:true,imageUrl:'',soldTeamId:null,soldPrice:null}]);
+    setPlayers(p=>[...p,{id:crypto.randomUUID(),libraryId:null,...f,name:f.name.trim(),riotId:f.riotId.trim(),status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,inAuction:true,imageUrl:'',soldTeamId:null,soldPrice:null}]);
     setF({name:'',riotId:'',tier:'마스터-',main:'TOP',sub:'없음'});
   };
 
@@ -1031,7 +1050,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
       ...player,
       id:crypto.randomUUID(),
       libraryId:player.libraryId,
-      status:'waiting',unsoldCount:0,excluded:false,inAuction:true,
+      status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,inAuction:true,
       soldTeamId:null,soldPrice:null
     }]);
   };
@@ -1043,7 +1062,7 @@ function Players({players,setPlayers,savePlayerSlot,loadPlayerSlot,playerSlots,o
     if(!addList.length)return alert('현재 검색 결과의 선수는 이미 모두 현재 방에 들어가 있습니다.');
     setPlayers(ps=>[...ps,...addList.map(player=>({
       ...player,id:crypto.randomUUID(),libraryId:player.libraryId,
-      status:'waiting',unsoldCount:0,excluded:false,inAuction:true,soldTeamId:null,soldPrice:null
+      status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,inAuction:true,soldTeamId:null,soldPrice:null
     }))]);
   };
 
@@ -1811,8 +1830,8 @@ function AuctionOperator(){
     return true;
   };
 
-  const savePlayerSlot=(name)=>{const n=(name||'새 명단').trim();const next=[{name:n,players:players.map(({soldTeamId,soldPrice,...p})=>({...p,status:'waiting',unsoldCount:0,excluded:false})) ,savedAt:Date.now()},...playerSlots.filter(x=>x.name!==n)].slice(0,20);setPlayerSlots(next);alert(`명단 저장 완료: ${n}`)};
-  const loadPlayerSlot=(name)=>{const slot=playerSlots.find(x=>x.name===name);if(!slot)return;if(!confirm(`${name} 명단을 불러오면 현재 선수 목록이 교체됩니다. 계속할까요?`))return;setPlayers(slot.players.map(p=>({...p,tier:normalizeTier(p.tier),inAuction:true,status:'waiting',unsoldCount:0,excluded:false,soldTeamId:null,soldPrice:null})));setTeams(makeTeams(settings));setRecent([]);setAuctionLog([]);setUnsoldList([]);setCurrentPlayerId(null)};
+  const savePlayerSlot=(name)=>{const n=(name||'새 명단').trim();const next=[{name:n,players:players.map(({soldTeamId,soldPrice,...p})=>({...p,status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false})) ,savedAt:Date.now()},...playerSlots.filter(x=>x.name!==n)].slice(0,20);setPlayerSlots(next);alert(`명단 저장 완료: ${n}`)};
+  const loadPlayerSlot=(name)=>{const slot=playerSlots.find(x=>x.name===name);if(!slot)return;if(!confirm(`${name} 명단을 불러오면 현재 선수 목록이 교체됩니다. 계속할까요?`))return;setPlayers(slot.players.map(p=>({...p,tier:normalizeTier(p.tier),inAuction:true,status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,soldTeamId:null,soldPrice:null})));setTeams(makeTeams(settings));setRecent([]);setAuctionLog([]);setUnsoldList([]);setCurrentPlayerId(null)};
   const resetAll=()=>{if(!confirm('정말 전체 초기화할까요? 선수 명단, 팀 배정, 포인트, 유찰, 로그가 모두 초기화됩니다.'))return;setPlayers([]);setTeams(makeTeams(settings));setRecent([]);setAuctionLog([]);setUnsoldList([]);setCurrentPlayerId(null);setUndoStack([]);setLivePrice(0);setSpectatorEvent(null)};
 
   const recoverPlayer=(player)=>{
@@ -1830,7 +1849,7 @@ function AuctionOperator(){
       return {...team,points:team.points+refund,roster:team.roster.filter(member=>member.id!==player.id)};
     }));
     setPlayers(ps=>ps.map(p=>p.id===player.id?{
-      ...p,status:'waiting',unsoldCount:0,excluded:false,soldTeamId:null,soldPrice:null
+      ...p,status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,soldTeamId:null,soldPrice:null
     }:p));
     setRecent(rs=>rs.filter(item=>item.playerId?item.playerId!==player.id:item.player!==player.name));
     setUnsoldList(us=>us.filter(item=>item.playerId?item.playerId!==player.id:item.player!==player.name));
@@ -1850,7 +1869,7 @@ function AuctionOperator(){
     if(!changedPlayers.length)return;
     const hasProgress=players.some(p=>p.status!=='waiting')||teams.some(t=>t.roster.length)||recent.length||unsoldList.length;
     if(hasProgress){const ok=confirm('경매가 진행된 상태에서 참가 명단을 바꾸면 현재 낙찰·유찰·팀 배정·포인트·로그가 초기화됩니다. 계속할까요?');if(!ok)return;}
-    setPlayers(ps=>ps.map(p=>({...p,inAuction:selected.has(p.id),status:'waiting',unsoldCount:0,excluded:false,soldTeamId:null,soldPrice:null})));
+    setPlayers(ps=>ps.map(p=>({...p,inAuction:selected.has(p.id),status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,soldTeamId:null,soldPrice:null})));
     if(hasProgress){setTeams(makeTeams(settings));setRecent([]);setAuctionLog([]);setUnsoldList([]);setCurrentPlayerId(null);setUndoStack([]);setLivePrice(0);setSpectatorEvent(null)}
     alert(`경매 명단 적용 완료: ${selected.size}명`);
   };
@@ -1956,7 +1975,7 @@ function AuctionOperator(){
   useEffect(()=>{if(roomLobby)fetchRooms()},[roomLobby]);
   const lobbyJoin=async(code)=>{const key=prompt(`${code} 방 비밀번호를 입력하세요.`,'');if(!key)return;await joinRoom(code,key);};
   const lobbyDelete=async(code)=>{const key=prompt(`${code} 방을 삭제하려면 비밀번호를 재확인하세요.`,'');if(!key)return;if(!confirm(`${code} 방과 저장된 경매 데이터를 완전히 삭제할까요?`))return;const {error}=await supabase.rpc('delete_auction_room',{p_room_code:code,p_admin_key:key});if(error)return alert(error.message||'방 삭제에 실패했습니다.');if(roomStatus.roomCode===code){sessionStorage.removeItem(ROOM_SESSION_KEY);roomLoadTokenRef.current++;syncReadyRef.current=false;pendingSyncRef.current=null;setRoomStatus({connected:false,roomCode:'',adminKey:'',role:'local'});restoreLocalModeState();}await fetchRooms();};
-  const lobbyClone=async(room)=>{const code=(prompt('복제할 새 방 코드를 입력하세요.','')||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');if(!code)return;const key=prompt('새 방에서 사용할 비밀번호를 입력하세요.','');if(!key||key.length<4)return alert('비밀번호는 최소 4자입니다.');const src=room.state||{};const clone={...src,settings:{...(src.settings||DEFAULT_SETTINGS),title:`${src.settings?.title||room.room_code} 복사본`},players:(src.players||[]).map(p=>({...p,status:'waiting',unsoldCount:0,excluded:false,soldTeamId:null,soldPrice:null})),teams:makeTeams(src.settings||DEFAULT_SETTINGS),recent:[],auctionLog:[],unsoldList:[],currentPlayerId:null,livePrice:0,liveTeamName:'',spectatorEvent:null};const {error}=await supabase.rpc('create_auction_room',{p_room_code:code,p_admin_key:key,p_state:clone});if(error)return alert(error.message?.includes('duplicate')?'이미 존재하는 방 코드입니다.':error.message);alert(`${code} 방으로 템플릿을 복제했습니다.`);await fetchRooms();};
+  const lobbyClone=async(room)=>{const code=(prompt('복제할 새 방 코드를 입력하세요.','')||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');if(!code)return;const key=prompt('새 방에서 사용할 비밀번호를 입력하세요.','');if(!key||key.length<4)return alert('비밀번호는 최소 4자입니다.');const src=room.state||{};const clone={...src,settings:{...(src.settings||DEFAULT_SETTINGS),title:`${src.settings?.title||room.room_code} 복사본`},players:(src.players||[]).map(p=>({...p,status:'waiting',unsoldCount:0,retryExcluded:false,excluded:false,soldTeamId:null,soldPrice:null})),teams:makeTeams(src.settings||DEFAULT_SETTINGS),recent:[],auctionLog:[],unsoldList:[],currentPlayerId:null,livePrice:0,liveTeamName:'',spectatorEvent:null};const {error}=await supabase.rpc('create_auction_room',{p_room_code:code,p_admin_key:key,p_state:clone});if(error)return alert(error.message?.includes('duplicate')?'이미 존재하는 방 코드입니다.':error.message);alert(`${code} 방으로 템플릿을 복제했습니다.`);await fetchRooms();};
 
   const createRoom=async(code,key)=>{
     if(!supabase)return setRoomError('Supabase 환경 변수가 설정되지 않았습니다.');

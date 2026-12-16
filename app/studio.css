@@ -136,3 +136,19 @@ html body .single-shell .command-deck button.season-player-row>i{height:auto!imp
 html body .single-shell .command-deck button.season-player-row>i:has(.wonCost){font-size:11px!important;padding:2px!important}
 html body .single-shell .command-deck .wonCost{color:#041f26!important;font:950 15px/17px system-ui!important;letter-spacing:-.04em;white-space:nowrap}
 html body .single-shell .command-deck .season-player-row.sold .season-player-main small{color:#82ffda!important;font-weight:750}
+#retry-picker{position:fixed;inset:0;margin:auto;width:min(440px,94vw);max-height:90dvh;overflow:auto;background:#101d31;color:#f5f9ff;border:1px solid #435872;border-radius:20px;padding:22px;box-shadow:0 24px 90px #0009;text-align:left;font:14px/1.5 system-ui}
+#retry-picker::backdrop{background:#020917be;backdrop-filter:blur(5px)}
+#retry-picker>div,#retry-picker section button{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#retry-picker>div>b{font-size:21px}
+#retry-picker p,#retry-picker small{display:block;color:#b4c7df;font-size:13px;margin:4px 0}
+#retry-picker section{max-height:46dvh;overflow:auto;margin:16px 0}
+#retry-picker button{background:#233249!important;color:white!important;border:1px solid #41506b!important;border-radius:10px;padding:9px 14px!important;font:700 14px/1.4 system-ui!important;cursor:pointer;height:auto!important}
+#retry-picker section button{width:100%;margin-bottom:6px;text-align:left}
+#retry-picker span{overflow-wrap:anywhere}
+#retry-picker button b{white-space:nowrap;color:#ffb1aa}
+#retry-picker button[aria-pressed=true]{background:#103738!important;border-color:#27756d!important}
+#retry-picker button[aria-pressed=true] b{color:#6ff3cd}
+#retry-picker>div:last-child button{background:#6cf0cb!important;color:#072734!important}
+#retry-picker button:disabled{opacity:.45}
+#retry-picker button:hover{filter:brightness(1.25)}
+html body .command-deck button:has(+.unsold-spin)+button.unsold-spin{white-space:nowrap;font-size:12px!important;min-width:103px!important;padding-inline:4px!important}
