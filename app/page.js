@@ -16,7 +16,7 @@ const TIERS = ['챌린저','그랜드마스터','마스터+','마스터-','다�
 const DEFAULT_TITLE = '요들랜드 경매';
 const DEFAULT_SETTINGS = {
   title: DEFAULT_TITLE, teamCount: 4,
-  auctionMode: 'regular',
+  auctionMode: 'regular',autoClock:true,clockSeconds:10,clockSound:true,autoPass:true,
   density:'normal',ids:true,showCost:true,mutedTick:false,volume: 48, voice:'velvet', backdrop:'polar', light:65, sound: true, animation: true, rouletteSeconds: 4.5,
   bidSteps: [10,20,50,100],
   teamNames: ['1팀','2팀','3팀','4팀'],
@@ -227,6 +227,69 @@ function BidIncrements({steps,onAdd,disabled}) {
   </div>;
 }
 
+function BidDial({round,settings,audible=true,onEnd}){
+ const [now,setNow]=useState(Date.now);
+ const cb=useRef(onEnd);cb.current=onEnd;
+ const prev=useRef('');
+ useEffect(()=>{
+   if(round.paused)return;
+   const update=()=>{
+     const ts=Date.now(); setNow(ts);
+     if(ts>=round.end)cb.current?.(round);
+   };
+   update();const id=setInterval(update,60);return()=>clearInterval(id);
+ },[round]);
+ const ms=Math.max(0,Math.min(round.limit,round.paused?round.remaining:round.end-now));
+ const sec=Math.ceil(ms/1000);
+ useEffect(()=>{
+   const key=round.end+'-'+sec;
+   if(prev.current===key||round.paused||!sec)return;
+   prev.current=key;
+   if(audible&&settings.clockSound!==false&&sec*1000<round.limit)
+     playUiSound('tick',{...settings,voice:sec<=3?'bell':'pulse',mutedTick:false});
+ },[sec,round,audible,settings]);
+ return <div className={'liveDial '+(sec<=3?'hot':'')} style={{'--portion':ms/round.limit*100+'%'}}>
+   <div><b>{sec}</b><small>{round.paused?'일시 정지':sec?'남은 시간 · 초':'입찰 마감'}</small></div>
+ </div>;
+}
+function BidWindow({round,settings,teams,current,onEnd,change,release}){
+ const dialog=useRef(null);
+ const [custom,setCustom]=useState('');
+ const [absolute,setAbsolute]=useState(false);
+ const [history,setHistory]=useState([]);
+ useEffect(()=>{const d=dialog.current;d.showModal();return()=>d.close()},[]);
+ const steps=settings.bidSteps;
+ const bid=(team,price)=>{
+   if(round.paused||Date.now()>=round.end||!Number.isSafeInteger(price)||price<=round.price||team.points<price)return;
+   setHistory(x=>[round,...x]);setCustom('');
+   change({...round,teamId:team.id,team:team.name,price,end:Date.now()+round.limit});
+   playUiSound('bid',settings);
+ };
+ return <dialog id="bidWindow" ref={dialog} aria-label="실시간 입찰" onCancel={e=>e.preventDefault()}>
+  <header><strong>실시간 경매</strong><span>입찰 시 {round.limit/1000}초로 초기화</span>
+   <button onClick={()=>{const ts=Date.now();if(round.paused)change({...round,paused:false,end:ts+round.remaining});else if(ts<round.end)change({...round,paused:true,remaining:round.end-ts})}}>{round.paused?'계속하기':'일시 정지'}</button></header>
+  <div className="bidStage">
+   <div><small>경매 선수</small><strong>{current.name}</strong><span>{current.tier} · {[current.main,current.sub].filter(x=>x&&x!=='없음').map(lane).join(' / ')}</span></div>
+   <BidDial round={round} settings={settings} onEnd={onEnd}/>
+   <div><small>{round.team?'최고 입찰팀':'첫 입찰 대기'}</small><strong>{round.team||'—'}</strong><em>{round.price.toLocaleString()} P</em></div>
+  </div>
+  <div className="bidTools"><button aria-pressed={!absolute} onClick={()=>setAbsolute(false)}>추가 금액</button><button aria-pressed={absolute} onClick={()=>setAbsolute(true)}>총액 입찰</button>
+    <input aria-label="직접 입찰 총액" type="number" min={round.price+1} placeholder="직접 입력 · 총액 P" value={custom} onChange={e=>setCustom(e.target.value)}/></div>
+  <div className="bidList">{teams.map(team=><div className={'bidRow '+(team.id===round.teamId?'leading':'')} key={team.id}>
+   <div><b>{team.name}</b><small>잔액 {team.points.toLocaleString()}P</small></div>
+   <div>{[...steps,null].map((step,i)=>{
+     const price=step==null?Number(custom):absolute?step:step+round.price;
+     return <button key={i} disabled={round.paused||!Number.isSafeInteger(price)||price<=round.price||price>team.points} onClick={()=>bid(team,price)}>
+      {step==null?'직접 입찰':(absolute?'':'+')+step+'P'}<small>{step==null&&!custom?'총액 입력':price.toLocaleString()+'P'}</small>
+     </button>
+   })}</div>
+  </div>)}</div>
+  <footer><span>{round.team?'마감 시 최고 입찰팀에 낙찰':settings.autoPass?'무입찰 시 자동 유찰':'무입찰 시 수동 확인'}</span>
+   <button disabled={!history.length} onClick={()=>{if(!round.paused&&Date.now()>=round.end)return;change({...history[0],paused:false,end:Date.now()+round.limit});setHistory(history.slice(1))}}>입찰 취소</button>
+   <button onClick={()=>{if(round.paused||Date.now()<round.end)release()}}>수동 전환</button></footer>
+ </dialog>;
+}
+
 function Auction({
   players,setPlayers,teams,setTeams,settings,recent,setRecent,
   currentPlayerId,setCurrentPlayerId,
@@ -357,7 +420,30 @@ function Auction({
     setUndoStack(s=>[...s.slice(-39),snap]);
   };
 
-  const choosePlayer=(player,openFocus=true)=>{
+  const [round,setRound]=useState(null);
+  const live=useRef(null);
+  const startRound=player=>{
+    if(readOnly||!settings.autoClock)return null;
+    const limit=Math.max(3,Math.min(120,Math.round(+settings.clockSeconds||10)))*1000;
+    const next={playerId:player.id,price:0,teamId:null,team:'',limit,end:Date.now()+limit};
+    live.current=next;setRound(next);return next;
+  };
+  const changeRound=next=>{
+    if(live.current!==round)return;
+    live.current=next;setRound(next);setPriceInput(String(next.price));pushEvent({type:'bid-clock',clock:next});
+  };
+  const release=()=>{live.current=null;setRound(null);pushEvent({type:'manual'})};
+  const finish=expired=>{
+    if(live.current!==expired||expired.paused||expired.end>Date.now()||current?.id!==expired.playerId)return;
+    live.current=null;setRound(null);
+    if(expired.teamId!==null){
+      const team=teams.find(x=>x.id===expired.teamId);
+      if(team&&team.points>=expired.price)confirmAssign(expired);
+      else release();
+    }else if(settings.autoPass)markUnsold();
+    else release();
+  };
+  const choosePlayer=(player,openFocus=true,draw=false)=>{
     if(spinning||assignModal||!player||!['waiting','unsold'].includes(player.status))return;
     setCurrentPlayerId(player.id);
     setRoulettePreviewId(player.id);
@@ -367,7 +453,7 @@ function Auction({
     playUiSound('select', settings);
     if(openFocus)setView('focus');
     pushEvent({
-      type:'player-selected',
+      type:'player-selected',clock:draw?startRound(player):null,
       player:{id:player.id,name:player.name,tier:player.tier,main:player.main,sub:player.sub}
     });
   };
@@ -378,7 +464,7 @@ function Auction({
     if(!pool.length)return alert(mode==='unsold'?'유찰 매물이 없습니다.':'룰렛에 남은 선수가 없습니다.');
 
     const picked=pool[secureRandomIndex(pool.length)];
-    if(!settings.animation){choosePlayer(picked);return;}
+    if(!settings.animation){choosePlayer(picked,true,true);return;}
     setCurrentPlayerId(null);
     setPriceInput('0');
     setSelectedTeam(null);
@@ -408,7 +494,7 @@ function Auction({
         setRouletteName(picked.name);
         setRoulettePreviewId(picked.id);
         setCurrentPlayerId(picked.id);
-        pushEvent({type:'roulette-result',player:picked,mode});
+        pushEvent({type:'roulette-result',player:picked,mode,clock:startRound(picked)});
         playUiSound('result',settings);
         setSpinning(false);
         setView('focus');
@@ -434,11 +520,12 @@ function Auction({
     setAssignModal(true);
   };
 
-  const confirmAssign=()=>{
-    const team=teams.find(t=>t.id===selectedTeam);
-    const price=Number(priceInput);
-    if(!current||!team||spinning||!assignModal||!['waiting','unsold'].includes(current.status))return;
-    if(!priceInput.trim()||!Number.isSafeInteger(price)||price<0)return alert('0 이상의 정수 포인트를 입력하세요.');
+  const confirmAssign=(winner=null)=>{
+    const auto=winner?.teamId!=null&&winner?.playerId===current?.id;
+    const team=teams.find(t=>t.id===(auto?winner.teamId:selectedTeam));
+    const price=auto?winner.price:Number(priceInput);
+    if(!current||!team||spinning||(!auto&&!assignModal)||!['waiting','unsold'].includes(current.status))return;
+    if((!auto&&!priceInput.trim())||!Number.isSafeInteger(price)||price<0)return alert('0 이상의 정수 포인트를 입력하세요.');
     if(price>team.points)return alert('팀 보유 포인트보다 낙찰가가 큽니다.');
 
     snapshot(`${current.name} 낙찰`);
@@ -695,6 +782,7 @@ function Auction({
     </div>}
 
     <div className={`draft-arena-shell command-deck ${seasonMode?'winter-season':'winter-card'} ${settings.animation?'':'motion-off'}`}>
+      {round&&current?.id===round.playerId&&<BidWindow round={round} settings={settings} teams={teams} current={current} change={changeRound} release={release} onEnd={finish}/>}
       <dialog ref={retryDialog} id="retry-picker" aria-label="재경매 명단">
         <div><b>재경매 명단</b><button onClick={()=>retryDialog.current.close()}>닫기</button></div>
         <p>두 번 이상 유찰되면 자동으로 빠집니다. 이름을 눌러 다시 넣거나 제외하세요. 변경은 바로 저장됩니다.</p>
@@ -1402,6 +1490,7 @@ function SettingsView({settings,setSettings,teams,setTeams,onResetAll,hasProgres
       teamNames:d.teamNames.map((name,i)=>name.trim()||`${i+1}팀`),
       teamPoints:d.teamPoints.map(point=>Math.max(0,Math.trunc(Number(point)||0))),
       bidSteps:[...new Set(bids)].sort((a,b)=>a-b),
+      clockSeconds:Math.max(3,Math.min(120,Math.round(Number(d.clockSeconds)||10))),
       rouletteSeconds:Math.max(2,Math.min(15,Number(d.rouletteSeconds)||4.5))
     };
 
@@ -1450,6 +1539,11 @@ function SettingsView({settings,setSettings,teams,setTeams,onResetAll,hasProgres
         <input value={steps} onChange={e=>setSteps(e.target.value)} placeholder="10,20,50,100"/>
       </label>
       <label>
+        <span>자동 입찰 제한 시간 (초)</span>
+        <input type="number" min="3" max="120" step="1" value={d.clockSeconds??10} onChange={e=>setD({...d,clockSeconds:e.target.value})}/>
+        <small>3~120초 · 입찰할 때마다 처음부터 다시 시작</small>
+      </label>
+      <label>
         <span>룰렛 시간 (초)</span>
         <input type="number" min="2" max="15" step="0.5" value={d.rouletteSeconds??4.5} onChange={e=>setD({...d,rouletteSeconds:e.target.value})}/>
         <small>2초~15초 · 선수 수와 관계없이 설정한 시간으로 진행</small>
@@ -1457,6 +1551,7 @@ function SettingsView({settings,setSettings,teams,setTeams,onResetAll,hasProgres
     </div>
 
     <div className="option-grid">
+      {Object.entries({autoClock:'룰렛 후 자동 입찰',clockSound:'카운트 효과음',autoPass:'무입찰 자동 유찰'}).map(([key,label])=><button key={key} className={'option-card '+(d[key]?'active':'')} onClick={()=>setD({...d,[key]:!d[key]})}><div><b>{label}</b><small>{d[key]?'ON':'OFF'}</small></div></button>)}
       <button className={d.sound?'option-card active':'option-card'} onClick={()=>setD({...d,sound:!d.sound})}>
         <div><b>효과음</b><small>{d.sound?'ON':'OFF'}</small></div>
       </button>
@@ -2109,13 +2204,14 @@ function BroadcastView({roomCode}) {
       <div><span className="cast-brand">🍄 요들랜드 경매</span><h1>{settings.title}</h1></div>
       <div className="cast-status"><button className="monitor" disabled={!settings.sound} onClick={()=>{if(!audible)playUiSound('select',settings);setAudible(!audible)}}>{audible&&settings.sound?'방송 소리 켜짐':'방송 소리 꺼짐'}</button><span>{status}</span><strong>{sold} / {players.length}명 낙찰</strong></div>
     </header>
-    <section className="cast-stage" aria-label="현재 경매">
+    <section className={'cast-stage '+(current&&event?.clock?'timedCast':'')} aria-label="현재 경매">
       <div className="cast-player" key={eventId}>
         <small>{drawing?'선수 추첨 중':current?'현재 선수':event?.type==='sold'?'낙찰 완료':event?.type==='unsold'?'유찰':'다음 선수 대기'}</small>
         <h2>{drawing?(reel||'추첨 시작'):current?.name??(event?.type==='sold'?event.sale?.player:event?.type==='unsold'?event.player:'다음 추첨을 기다리는 중')}</h2>
         {current&&<p>{[current.tier,lane(current.main),lane(current.sub)==='없음'?null:lane(current.sub)].filter(Boolean).join(' · ')}</p>}
       </div>
-      <div className="cast-price"><small>{!current&&last?'최근 낙찰가':'현재 입찰가'}</small><strong>{current||last?Number(current?state.livePrice||0:last.price).toLocaleString():'—'}<em> P</em></strong>{!current&&last&&<p>{last.player} · {last.team}</p>}</div>
+      {current&&event?.clock&&<aside><BidDial round={event.clock} settings={settings} audible={audible}/></aside>}
+      <div className="cast-price">{current&&event?.clock?.team&&<b style={{fontSize:'2rem',color:'#70ffe1'}}>{event.clock.team}</b>}<small>{!current&&last?'최근 낙찰가':'현재 입찰가'}</small><strong>{current||last?Number(current?state.livePrice||0:last.price).toLocaleString():'—'}<em> P</em></strong>{!current&&last&&<p>{last.player} · {last.team}</p>}</div>
     </section>
     <section className="cast-teams" aria-label="팀별 명단">
       {teams.map(team=><article key={team.id}>

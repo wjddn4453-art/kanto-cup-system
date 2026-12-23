@@ -152,3 +152,35 @@ html body .single-shell .command-deck .season-player-row.sold .season-player-mai
 #retry-picker button:disabled{opacity:.45}
 #retry-picker button:hover{filter:brightness(1.25)}
 html body .command-deck button:has(+.unsold-spin)+button.unsold-spin{white-space:nowrap;font-size:12px!important;min-width:103px!important;padding-inline:4px!important}
+
+#bidWindow{position:fixed;inset:0;margin:auto;padding:clamp(12px,2vw,30px);width:min(950px,96vw);max-width:96vw;max-height:96dvh;overflow:auto;border:1px solid #406285;border-radius:25px;background:radial-gradient(ellipse at top,#1b3552,#091523 64%);box-shadow:0 32px 90px #010817ab;color:#f5fbff;font:600 16px/1.3 system-ui;box-sizing:border-box}
+#bidWindow::backdrop{background:#030817bc;backdrop-filter:blur(7px)}
+#bidWindow :is(header,footer,.bidTools,.bidRow,.bidRow>div+div){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#bidWindow header,#bidWindow footer{position:static;background:none;border:0;justify-content:space-between;height:auto;padding:0;margin:0}
+#bidWindow :is(header,footer)>span,#bidWindow small{font-size:14px;color:#adc3de}
+#bidWindow small{display:block}
+#bidWindow button,#bidWindow input{color:#eef7ff;background:#203751;border:1px solid #436284;box-shadow:none;padding:9px 14px;border-radius:11px;font:750 16px/1.24 system-ui;min-width:0;height:auto;cursor:pointer}
+#bidWindow button:hover:not(:disabled),#bidWindow button[aria-pressed=true]{background:#80f6d9;color:#052235}
+#bidWindow button:disabled{opacity:.35;cursor:default}
+#bidWindow input{margin-left:auto;width:205px;background:#061322;cursor:text}
+#bidWindow .bidStage{display:grid;grid-template-columns:1fr auto 1fr;text-align:center;align-items:center;gap:12px;margin:15px 0}
+#bidWindow .bidStage>div{min-width:0;overflow-wrap:anywhere}
+#bidWindow .bidStage strong{display:block;font-size:clamp(23px,3vw,42px);margin:7px auto;letter-spacing:-.04em}
+#bidWindow .bidStage em{font:900 clamp(24px,3.1vw,46px)/1 system-ui;color:#ffda80}
+body .liveDial{--tone:#6df9d8;width:clamp(152px,min(25vw,28vh),285px);aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:conic-gradient(var(--tone) var(--portion),#ffffff1a 0);padding:8px;margin:auto}
+body .liveDial.hot{--tone:#ff745e}
+body .liveDial>div{display:flex;align-items:center;justify-content:center;flex-direction:column;height:100%;border-radius:50%;background:#071426;color:var(--tone)}
+body .liveDial>div>b{font:900 clamp(72px,min(13vw,15vh),150px)/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.065em;padding-right:.06em;color:inherit}
+body .liveDial small{color:#e6f4ff;font:750 14px system-ui}
+#bidWindow .bidTools{margin:14px 0}
+#bidWindow .bidList{max-height:37vh;overflow:auto}
+#bidWindow .bidRow{background:#ffffff08;border:1px solid #ffffff14;padding:9px 13px;margin:5px 0;border-radius:14px}
+#bidWindow .bidRow.leading{background:#0e373b;border-color:#51e5ba}
+#bidWindow .bidRow>div:first-child{width:21%;overflow-wrap:anywhere}
+#bidWindow .bidRow>div+div{flex:1}
+#bidWindow .bidRow button{flex:1 0 80px;padding:7px;font-size:18px}
+#bidWindow .bidRow button small{color:inherit;opacity:.78;font-size:13px}
+#bidWindow footer{padding-top:14px}
+#bidWindow footer span{margin-right:auto}
+body .cast-screen .cast-stage.timedCast{display:grid!important;grid-template-columns:1fr auto 1fr!important;align-items:center}
+@media(max-width:690px){#bidWindow .bidRow>div:first-child{width:100%;display:flex;gap:8px}#bidWindow .bidRow button{flex-basis:55px;font-size:14px}#bidWindow .bidStage{gap:3px}#bidWindow .bidStage strong{font-size:18px}#bidWindow .bidStage span{font-size:12px}body .cast-screen .cast-stage.timedCast{grid-template-columns:1fr!important}#bidWindow input{margin:0;width:100%}}
